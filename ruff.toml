@@ -1,2 +1,4 @@
+extend-exclude = ["third_party", "src/pytafast/pytafast_ext.pyi"]
+
 [lint]
 ignore = ["E741", "F841"]
