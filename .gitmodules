@@ -1,6 +1,16 @@
 [submodule "third_party/nanobind"]
 	path = third_party/nanobind
 	url = https://github.com/wjakob/nanobind
+	shallow = true
 [submodule "third_party/ta-lib"]
 	path = third_party/ta-lib
 	url = https://github.com/TA-Lib/ta-lib
+	shallow = true
+[submodule "third_party/TTR"]
+	path = third_party/TTR
+	url = https://github.com/joshuaulrich/TTR
+	shallow = true
+[submodule "third_party/quantmod"]
+	path = third_party/quantmod
+	url = https://github.com/joshuaulrich/quantmod
+	shallow = true

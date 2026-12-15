@@ -54,6 +54,8 @@ sdist.include = [
     "third_party/nanobind/CMakeLists.txt",
 ]
 sdist.exclude = [
+    "third_party/TTR/**/*",
+    "third_party/quantmod/**/*",
     "third_party/ta-lib/dist/**/*",
     "third_party/ta-lib/docs/**/*",
     "third_party/ta-lib/ta_codegen/**/*",
