@@ -17,6 +17,9 @@
 | **DonchianChannel** | 唐奇安通道 | `high, low, n=10` | `(upper, mid, lower)` |
 | **keltnerChannels** | 肯特纳通道 | `high, low, close, n=20` | `(upper, mid, lower)` |
 | **CMF** | Chaikin Money Flow | `high, low, close, vol, n=20` | 蔡金资金流量 |
+| **CLV** | Close Location Value | `high, low, close` | 收盘位置值 |
+| **CHV** | Chaikin Volatility | `high, low, n=10` | 蔡金波动率 (%) |
+| **EMV** | Ease of Movement | `high, low, vol, n=9, vol_divisor=10000` | `(emv, maEMV)` |
 | **KST** | Know Sure Thing | `real, ...` | `(kst, signal)` |
 | **SMI** | Stochastic Momentum | `high, low, close, ...` | `(smi, signal)` |
 | **GMMA** | 顾比复合均线 | `real` | 12 条 EMA 组成的元组 |
@@ -38,7 +41,7 @@
 *   **KAMA**: 考夫曼自适应均线。入参: `real, n=30`。
 *   **MAMA**: MESA自适应均线。入参: `real, fast=0.5, slow=0.05`。返回: `(mama, fama)`。
 *   **T3**: 三重指数均线 (T3)。入参: `real, n=5, vfactor=0.7`。
-*   **BBANDS**: 布林带。入参: `real, n=5, up=2, dn=2, matype=0`。返回: `(upper, mid, lower)`。
+*   **BBANDS**: 布林带。入参: `real, n=20, up=2, dn=2, matype=0`。返回: `(upper, mid, lower)`。
 *   **MA**: 通用移动平均线。支持切换 `matype`。
 *   **SAR**: 抛物线转向。入参: `high, low, accel=0.02, max=0.2`。
 *   **MIDPOINT**: 周期中点。入参: `real, n=14`。

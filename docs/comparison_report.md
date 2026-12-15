@@ -44,7 +44,7 @@
 - **TTR** (`R/KST.R`)：内部调用 `TTR::ROC()` 时未指定 `type = "discrete"`，默认使用**连续对数变动率** $\ln(P_t / P_{t-n})$ 再乘以 100。
 - **状态总结**：存在 $\ln(1+r)$ 与 $r$ 之间的二阶微小系统偏差。
 
-> 注：`WILLR` 在 R 端传 `WPR(..., scale = TRUE)` 即可与 TA-Lib 完全对齐；`CLV`、`CHV`（`chaikinVolatility * 100`）、`ZLEMA`、`HMA`、`ALMA`、`EVWMA`、`keltnerChannels`、`CMF`、`DPO`、`EMV`、`VHF`、`SNR`、`DonchianChannel`、`GMMA` 均已与 R `TTR` 完全对齐。
+> 注：`WILLR` 在 R 端使用 `-100 * WPR(...)` 即可与 TA-Lib 完全对齐；`CLV`、`CHV`（`chaikinVolatility * 100`）、`ZLEMA`、`HMA`、`ALMA`、`EVWMA`、`keltnerChannels`、`CMF`、`DPO`、`EMV`、`VHF`、`SNR`、`DonchianChannel`、`GMMA` 均已与 R `TTR` 完全对齐。
 
 ---
 

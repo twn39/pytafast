@@ -2,12 +2,12 @@
 
 > **Note:** All indicators support both `numpy.ndarray` and `pandas.Series` as input. When a Series is provided, metadata (index and name) is preserved.
 
-### Overlap Studies
+## Overlap Studies
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
 | **ALMA** | `(inReal, timeperiod=9, offset=0.85, sigma=6.0)` | Arnaud Legoux Moving Average. |
-| **BBANDS** | `(inReal, timeperiod=5, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA)` | Bollinger Bands. Returns: (upperband, middleband, lowerband) |
+| **BBANDS** | `(inReal, timeperiod=20, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA)` | Bollinger Bands. Returns: (upperband, middleband, lowerband) |
 | **DEMA** | `(inReal, timeperiod=30)` | DEMA indicator. |
 | **EMA** | `(inReal, timeperiod=30)` | EMA indicator. |
 | **EVWMA** | `(inReal, inVolume, timeperiod=30)` | Elastic Volume Weighted Moving Average. |
@@ -26,13 +26,13 @@
 | **ZLEMA** | `(inReal, timeperiod=30)` | Zero Lag Exponential Moving Average. |
 
 
-### Momentum Indicators
+## Momentum Indicators
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
 | **ADX** | `(inHigh, inLow, inClose, timeperiod=14)` | ADX indicator. |
 | **ADXR** | `(inHigh, inLow, inClose, timeperiod=14)` | ADXR indicator. |
-| **APO** | `(inReal, fastperiod=12, slowperiod=26, matype=0)` | Absolute Price Oscillator. |
+| **APO** | `(inReal, fastperiod=12, slowperiod=26, matype=1)` | Absolute Price Oscillator. |
 | **AROON** | `(inHigh, inLow, timeperiod=14)` | Aroon. Returns: (aroondown, aroonup) |
 | **AROONOSC** | `(inHigh, inLow, timeperiod=14)` | AROONOSC indicator. |
 | **BOP** | `(inOpen, inHigh, inLow, inClose)` | Balance Of Power. |
@@ -49,7 +49,7 @@
 | **MOM** | `(inReal, timeperiod=10)` | MOM indicator. |
 | **PLUS_DI** | `(inHigh, inLow, inClose, timeperiod=14)` | PLUS_DI indicator. |
 | **PLUS_DM** | `(inHigh, inLow, timeperiod=14)` | PLUS_DM indicator. |
-| **PPO** | `(inReal, fastperiod=12, slowperiod=26, matype=0)` | Percentage Price Oscillator. |
+| **PPO** | `(inReal, fastperiod=12, slowperiod=26, matype=1)` | Percentage Price Oscillator. |
 | **ROC** | `(inReal, timeperiod=10)` | ROC indicator. |
 | **ROCP** | `(inReal, timeperiod=10)` | ROCP indicator. |
 | **ROCR** | `(inReal, timeperiod=10)` | ROCR indicator. |
@@ -64,11 +64,12 @@
 | **WILLR** | `(inHigh, inLow, inClose, timeperiod=14)` | WILLR indicator. |
 
 
-### Volatility Indicators
+## Volatility Indicators
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
 | **ATR** | `(inHigh, inLow, inClose, timeperiod=14)` | ATR indicator. |
+| **CHV** | `(inHigh, inLow, timeperiod=10)` | Chaikin Volatility (percentage ROC of EMA(High - Low)). |
 | **DonchianChannel** | `(inHigh, inLow, timeperiod=10)` | Donchian Channel. Returns: (upper, middle, lower) |
 | **NATR** | `(inHigh, inLow, inClose, timeperiod=14)` | NATR indicator. |
 | **STDDEV** | `(inReal, timeperiod=5, nbdev=1.0)` | Standard Deviation. |
@@ -76,18 +77,19 @@
 | **keltnerChannels** | `(inHigh, inLow, inClose, timeperiod=20, atr_mult=2.0)` | Keltner Channels. Returns: (upper, middle, lower) |
 
 
-### Volume Indicators
+## Volume Indicators
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
 | **AD** | `(inHigh, inLow, inClose, inVolume)` | Chaikin A/D Line. |
 | **ADOSC** | `(inHigh, inLow, inClose, inVolume, fastperiod=3, slowperiod=10)` | Chaikin A/D Oscillator. |
+| **CLV** | `(inHigh, inLow, inClose)` | Close Location Value. |
 | **CMF** | `(inHigh, inLow, inClose, inVolume, timeperiod=20)` | Chaikin Money Flow. |
 | **EMV** | `(inHigh, inLow, inVolume, timeperiod=9, vol_divisor=10000.0)` | Arms' Ease of Movement Value. Returns: (emv, smoothed_emv) |
 | **OBV** | `(inReal0, inReal1)` | OBV indicator. |
 
 
-### Price Transform
+## Price Transform
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
@@ -97,7 +99,7 @@
 | **WCLPRICE** | `(inHigh, inLow, inClose)` | Weighted Close Price. |
 
 
-### Cycle Indicators
+## Cycle Indicators
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
@@ -109,7 +111,7 @@
 | **HT_TRENDMODE** | `(inReal)` | HT_TRENDMODE indicator. |
 
 
-### Statistics Functions
+## Statistics Functions
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
@@ -129,7 +131,7 @@
 | **VAR** | `(inReal, timeperiod=5, nbdev=1.0)` | Variance. |
 
 
-### Math Operators & Transforms
+## Math Operators & Transforms
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
@@ -154,7 +156,7 @@
 | **TANH** | `(inReal)` | Vector TANH. |
 
 
-### Custom & R-Native
+## Custom & R-Native
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |
@@ -165,7 +167,7 @@
 | **ZIGZAG** | `(inHigh, inLow, change=10.0, percent=True)` | ZigZag indicator. |
 
 
-### Candlestick Patterns
+## Candlestick Patterns
 
 | Name | Signature | Description |
 | :--- | :--- | :--- |

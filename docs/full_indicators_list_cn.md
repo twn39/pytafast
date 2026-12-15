@@ -2,12 +2,12 @@
 
 > **注意：** 所有指标均同时支持 `numpy.ndarray` 和 `pandas.Series` 输入。当输入为 Series 时，会自动保留元数据（索引和名称）。
 
-### 重叠研究 (Overlap Studies)
+## 重叠研究 (Overlap Studies)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
 | **ALMA** | `(inReal, timeperiod=9, offset=0.85, sigma=6.0)` | Arnaud Legoux Moving Average. |
-| **BBANDS** | `(inReal, timeperiod=5, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA)` | Bollinger Bands. Returns: (upperband, middleband, lowerband) |
+| **BBANDS** | `(inReal, timeperiod=20, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA)` | Bollinger Bands. Returns: (upperband, middleband, lowerband) |
 | **DEMA** | `(inReal, timeperiod=30)` | DEMA indicator. |
 | **EMA** | `(inReal, timeperiod=30)` | EMA indicator. |
 | **EVWMA** | `(inReal, inVolume, timeperiod=30)` | Elastic Volume Weighted Moving Average. |
@@ -26,13 +26,13 @@
 | **ZLEMA** | `(inReal, timeperiod=30)` | Zero Lag Exponential Moving Average. |
 
 
-### 动量指标 (Momentum Indicators)
+## 动量指标 (Momentum Indicators)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
 | **ADX** | `(inHigh, inLow, inClose, timeperiod=14)` | ADX indicator. |
 | **ADXR** | `(inHigh, inLow, inClose, timeperiod=14)` | ADXR indicator. |
-| **APO** | `(inReal, fastperiod=12, slowperiod=26, matype=0)` | Absolute Price Oscillator. |
+| **APO** | `(inReal, fastperiod=12, slowperiod=26, matype=1)` | Absolute Price Oscillator. |
 | **AROON** | `(inHigh, inLow, timeperiod=14)` | Aroon. Returns: (aroondown, aroonup) |
 | **AROONOSC** | `(inHigh, inLow, timeperiod=14)` | AROONOSC indicator. |
 | **BOP** | `(inOpen, inHigh, inLow, inClose)` | Balance Of Power. |
@@ -49,7 +49,7 @@
 | **MOM** | `(inReal, timeperiod=10)` | MOM indicator. |
 | **PLUS_DI** | `(inHigh, inLow, inClose, timeperiod=14)` | PLUS_DI indicator. |
 | **PLUS_DM** | `(inHigh, inLow, timeperiod=14)` | PLUS_DM indicator. |
-| **PPO** | `(inReal, fastperiod=12, slowperiod=26, matype=0)` | Percentage Price Oscillator. |
+| **PPO** | `(inReal, fastperiod=12, slowperiod=26, matype=1)` | Percentage Price Oscillator. |
 | **ROC** | `(inReal, timeperiod=10)` | ROC indicator. |
 | **ROCP** | `(inReal, timeperiod=10)` | ROCP indicator. |
 | **ROCR** | `(inReal, timeperiod=10)` | ROCR indicator. |
@@ -64,11 +64,12 @@
 | **WILLR** | `(inHigh, inLow, inClose, timeperiod=14)` | WILLR indicator. |
 
 
-### 波动率指标 (Volatility Indicators)
+## 波动率指标 (Volatility Indicators)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
 | **ATR** | `(inHigh, inLow, inClose, timeperiod=14)` | ATR indicator. |
+| **CHV** | `(inHigh, inLow, timeperiod=10)` | Chaikin Volatility (percentage ROC of EMA(High - Low)). |
 | **DonchianChannel** | `(inHigh, inLow, timeperiod=10)` | Donchian Channel. Returns: (upper, middle, lower) |
 | **NATR** | `(inHigh, inLow, inClose, timeperiod=14)` | NATR indicator. |
 | **STDDEV** | `(inReal, timeperiod=5, nbdev=1.0)` | Standard Deviation. |
@@ -76,18 +77,19 @@
 | **keltnerChannels** | `(inHigh, inLow, inClose, timeperiod=20, atr_mult=2.0)` | Keltner Channels. Returns: (upper, middle, lower) |
 
 
-### 成交量指标 (Volume Indicators)
+## 成交量指标 (Volume Indicators)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
 | **AD** | `(inHigh, inLow, inClose, inVolume)` | Chaikin A/D Line. |
 | **ADOSC** | `(inHigh, inLow, inClose, inVolume, fastperiod=3, slowperiod=10)` | Chaikin A/D Oscillator. |
+| **CLV** | `(inHigh, inLow, inClose)` | Close Location Value. |
 | **CMF** | `(inHigh, inLow, inClose, inVolume, timeperiod=20)` | Chaikin Money Flow. |
 | **EMV** | `(inHigh, inLow, inVolume, timeperiod=9, vol_divisor=10000.0)` | Arms' Ease of Movement Value. Returns: (emv, smoothed_emv) |
 | **OBV** | `(inReal0, inReal1)` | OBV indicator. |
 
 
-### 价格转换 (Price Transform)
+## 价格转换 (Price Transform)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
@@ -97,7 +99,7 @@
 | **WCLPRICE** | `(inHigh, inLow, inClose)` | Weighted Close Price. |
 
 
-### 周期指标 (Cycle Indicators)
+## 周期指标 (Cycle Indicators)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
@@ -109,7 +111,7 @@
 | **HT_TRENDMODE** | `(inReal)` | HT_TRENDMODE indicator. |
 
 
-### 统计函数 (Statistics Functions)
+## 统计函数 (Statistics Functions)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
@@ -129,7 +131,7 @@
 | **VAR** | `(inReal, timeperiod=5, nbdev=1.0)` | Variance. |
 
 
-### 数学算子与变换 (Math Operators & Transforms)
+## 数学算子与变换 (Math Operators & Transforms)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
@@ -154,7 +156,7 @@
 | **TANH** | `(inReal)` | Vector TANH. |
 
 
-### 自定义与 R 语言原生 (Custom & R-Native)
+## 自定义与 R 语言原生 (Custom & R-Native)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
@@ -165,7 +167,7 @@
 | **ZIGZAG** | `(inHigh, inLow, change=10.0, percent=True)` | ZigZag indicator. |
 
 
-### 蜡烛图形态 (Candlestick Patterns)
+## 蜡烛图形态 (Candlestick Patterns)
 
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |

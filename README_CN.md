@@ -19,13 +19,13 @@
 
 ## 核心特性
 
-- 🚀 **极致性能** — 基于 C++ 编写，通过 nanobind 绑定并释放 GIL，实现真正的多核并行计算。
-- 📈 **R 语言对齐** — 迁移了 14 个以上 R 语言特有指标（如 ALMA, ZigZag, GMMA, KST 等），实现 100% 数值对齐。
+- 🚀 **极致性能** — 基于 nanobind 3 C++ 绑定并释放 GIL，支持 Free-Threaded Python，按需延迟加载 Plotly/Pandas 实现极速冷启动。
+- 📈 **R 语言对齐** — 迁移了 17 个 R 语言特有指标（如 ALMA、ZigZag、GMMA、KST、CLV、CHV 等），与 R `TTR` 严格数值校验对齐。
 - 📊 **交互式绘图** — 内置复刻 R 语言 `quantmod` 风格的绘图引擎，由 Plotly 强力驱动。
-- 🐼 **Pandas 原生支持** — 无缝支持 `numpy.ndarray` 和 `pandas.Series`（自动保留索引）。
+- 🐼 **Pandas 原生支持** — 无缝支持 `numpy.ndarray` 和 `pandas.Series`（自动保留索引与名称）。
 - ⚡ **异步支持** — `pytafast.aio` 命名空间下提供所有指标的异步版本。
-- 🔒 **GSL 安全保障** — 引入 Microsoft GSL (`gsl::span`) 确保 C++ 层的内存访问安全，杜绝缓冲区溢出。
-- 📦 **零成本迁移** — 保持与 [ta-lib-python](https://github.com/TA-Lib/ta-lib-python) 相同的 API 设计。
+- 🔒 **GSL 安全保障与静态类型** — 引入 Microsoft GSL (`gsl::span`) 保障 C++ 内存安全，并内置自动生成的 `.pyi` 类型存根与 `py.typed`。
+- 📦 **零成本迁移** — 保持与 [ta-lib-python](https://github.com/TA-Lib/ta-lib-python) 相同的 API 与 TA-Lib 0.8.4 默认参数。
 
 ### 绘图预览
 
@@ -114,7 +114,7 @@ df["squeeze"] = (upper_bb < upper_kc) & (lower_bb > lower_kc)
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
 | **ALMA** | `(inReal, timeperiod=9, offset=0.85, sigma=6.0)` | Arnaud Legoux Moving Average. |
-| **BBANDS** | `(inReal, timeperiod=5, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA)` | Bollinger Bands. Returns: (upperband, middleband, lowerband) |
+| **BBANDS** | `(inReal, timeperiod=20, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA)` | Bollinger Bands. Returns: (upperband, middleband, lowerband) |
 | **DEMA** | `(inReal, timeperiod=30)` | DEMA indicator. |
 | **EMA** | `(inReal, timeperiod=30)` | EMA indicator. |
 | **EVWMA** | `(inReal, inVolume, timeperiod=30)` | Elastic Volume Weighted Moving Average. |
@@ -139,7 +139,7 @@ df["squeeze"] = (upper_bb < upper_kc) & (lower_bb > lower_kc)
 | :--- | :--- | :--- |
 | **ADX** | `(inHigh, inLow, inClose, timeperiod=14)` | ADX indicator. |
 | **ADXR** | `(inHigh, inLow, inClose, timeperiod=14)` | ADXR indicator. |
-| **APO** | `(inReal, fastperiod=12, slowperiod=26, matype=0)` | Absolute Price Oscillator. |
+| **APO** | `(inReal, fastperiod=12, slowperiod=26, matype=1)` | Absolute Price Oscillator. |
 | **AROON** | `(inHigh, inLow, timeperiod=14)` | Aroon. Returns: (aroondown, aroonup) |
 | **AROONOSC** | `(inHigh, inLow, timeperiod=14)` | AROONOSC indicator. |
 | **BOP** | `(inOpen, inHigh, inLow, inClose)` | Balance Of Power. |
@@ -156,7 +156,7 @@ df["squeeze"] = (upper_bb < upper_kc) & (lower_bb > lower_kc)
 | **MOM** | `(inReal, timeperiod=10)` | MOM indicator. |
 | **PLUS_DI** | `(inHigh, inLow, inClose, timeperiod=14)` | PLUS_DI indicator. |
 | **PLUS_DM** | `(inHigh, inLow, timeperiod=14)` | PLUS_DM indicator. |
-| **PPO** | `(inReal, fastperiod=12, slowperiod=26, matype=0)` | Percentage Price Oscillator. |
+| **PPO** | `(inReal, fastperiod=12, slowperiod=26, matype=1)` | Percentage Price Oscillator. |
 | **ROC** | `(inReal, timeperiod=10)` | ROC indicator. |
 | **ROCP** | `(inReal, timeperiod=10)` | ROCP indicator. |
 | **ROCR** | `(inReal, timeperiod=10)` | ROCR indicator. |
@@ -176,6 +176,7 @@ df["squeeze"] = (upper_bb < upper_kc) & (lower_bb > lower_kc)
 | 指标名称 | 参数签名 | 描述 |
 | :--- | :--- | :--- |
 | **ATR** | `(inHigh, inLow, inClose, timeperiod=14)` | ATR indicator. |
+| **CHV** | `(inHigh, inLow, timeperiod=10)` | Chaikin Volatility (percentage ROC of EMA(High - Low)). |
 | **DonchianChannel** | `(inHigh, inLow, timeperiod=10)` | Donchian Channel. Returns: (upper, middle, lower) |
 | **NATR** | `(inHigh, inLow, inClose, timeperiod=14)` | NATR indicator. |
 | **STDDEV** | `(inReal, timeperiod=5, nbdev=1.0)` | Standard Deviation. |
@@ -189,6 +190,7 @@ df["squeeze"] = (upper_bb < upper_kc) & (lower_bb > lower_kc)
 | :--- | :--- | :--- |
 | **AD** | `(inHigh, inLow, inClose, inVolume)` | Chaikin A/D Line. |
 | **ADOSC** | `(inHigh, inLow, inClose, inVolume, fastperiod=3, slowperiod=10)` | Chaikin A/D Oscillator. |
+| **CLV** | `(inHigh, inLow, inClose)` | Close Location Value. |
 | **CMF** | `(inHigh, inLow, inClose, inVolume, timeperiod=20)` | Chaikin Money Flow. |
 | **EMV** | `(inHigh, inLow, inVolume, timeperiod=9, vol_divisor=10000.0)` | Arms' Ease of Movement Value. Returns: (emv, smoothed_emv) |
 | **OBV** | `(inReal0, inReal1)` | OBV indicator. |
