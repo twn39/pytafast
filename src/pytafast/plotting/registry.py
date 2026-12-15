@@ -115,7 +115,7 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
         "default_kwargs": {"subplot": True, "yrange": [0, 100]},
     },
     "TRIX": {"plotter": LinePlotter, "default_kwargs": {"subplot": True}},
-    "ROC": {"plotter": LinePlotter, "default_kwargs": {"subplot": True, "hlines": [0]}},
+    "ROC": {"plotter": OscillatorPlotter, "default_kwargs": {"hlines": [0]}},
     # Subplots - Custom/Multi-line
     "MACD": {"plotter": MACDPlotter, "default_kwargs": {}},
     "STOCH": {"plotter": StochasticPlotter, "default_kwargs": {}},
@@ -129,6 +129,7 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
     "OBV": {"plotter": OBVPlotter, "default_kwargs": {}},
     "DPO": {"plotter": DPOPlotter, "default_kwargs": {}},
     "CLV": {"plotter": CLVPlotter, "default_kwargs": {}},
+    "CHV": {"plotter": VolatilityPlotter, "default_kwargs": {}},
     "VOLATILITY": {"plotter": VolatilityPlotter, "default_kwargs": {}},
     "PATTERNS": {"plotter": PatternsPlotter, "default_kwargs": {}},
     "ADOSC": {

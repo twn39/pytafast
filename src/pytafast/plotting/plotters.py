@@ -11,38 +11,41 @@ class BasePlotter:
         self.args = args
         self.kwargs = kwargs
 
-    def _map_inputs(self, chart):
-        """Map chart fields (O, H, L, C, V) to the parameters of indicator_fn."""
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
+    def _require_volume(self, chart):
+        if chart.V is None:
+            fn_name = getattr(self.indicator_fn, "__name__", "Indicator")
+            raise ValueError(
+                f"{fn_name} requires a Volume column on the Chart DataFrame"
+            )
+        return chart.V
 
-        inputs = []
+    def _map_inputs(self, chart, params=None):
+        """Map chart fields (O, H, L, C, V) to the parameters of indicator_fn."""
+        if params is None:
+            params = list(inspect.signature(self.indicator_fn).parameters.keys())
+
         if (
             "inOpen" in params
             and "inHigh" in params
             and "inLow" in params
             and "inClose" in params
         ):
-            inputs = [chart.O, chart.H, chart.L, chart.C]
-        elif "inHigh" in params and "inLow" in params and "inClose" in params:
+            return [chart.O, chart.H, chart.L, chart.C]
+        if "inHigh" in params and "inLow" in params and "inClose" in params:
             if "inVolume" in params:
-                inputs = [chart.H, chart.L, chart.C, chart.V]
-            else:
-                inputs = [chart.H, chart.L, chart.C]
-        elif "inHigh" in params and "inLow" in params:
+                return [chart.H, chart.L, chart.C, self._require_volume(chart)]
+            return [chart.H, chart.L, chart.C]
+        if "inHigh" in params and "inLow" in params:
             if "inVolume" in params:
-                inputs = [chart.H, chart.L, chart.V]
-            else:
-                inputs = [chart.H, chart.L]
-        elif "inReal" in params and "inVolume" in params:
-            inputs = [chart.C, chart.V]
-        elif "inReal" in params:
-            inputs = [chart.C]
-        elif "inReal0" in params and "inReal1" in params:
-            inputs = [chart.C, chart.V]
-        else:
-            inputs = [chart.C]
-        return inputs
+                return [chart.H, chart.L, self._require_volume(chart)]
+            return [chart.H, chart.L]
+        if "inReal" in params and "inVolume" in params:
+            return [chart.C, self._require_volume(chart)]
+        if "inReal" in params:
+            return [chart.C]
+        if "inReal0" in params and "inReal1" in params:
+            return [chart.C, self._require_volume(chart)]
+        return [chart.C]
 
     def _get_indicator_kwargs(self, params):
         """Map legacy parameter names (n, sd, f, s, sig, k, d, accel, max_step) to signature names and filter."""
@@ -69,34 +72,42 @@ class BasePlotter:
             else:
                 mapped_kwargs[k] = v
 
-        # Keep only kwargs matching the signature parameter names
-        indicator_kwargs = {}
-        for k, v in mapped_kwargs.items():
-            if k in params:
-                indicator_kwargs[k] = v
-        return indicator_kwargs
+        return {k: v for k, v in mapped_kwargs.items() if k in params}
+
+    def _compute(self, chart):
+        """Resolve inputs/kwargs from signature and execute indicator_fn."""
+        params = list(inspect.signature(self.indicator_fn).parameters.keys())
+        inputs = self._map_inputs(chart, params)
+        indicator_kwargs = self._get_indicator_kwargs(params)
+        result = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        return result, inputs, indicator_kwargs
 
 
 class LinePlotter(BasePlotter):
     """Draws a single indicator line."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
+        y, _, indicator_kwargs = self._compute(chart)
 
-        y = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        if "name" in self.kwargs:
+            name = self.kwargs["name"]
+        else:
+            period = (
+                self.args[0] if self.args else indicator_kwargs.get("timeperiod", "")
+            )
+            name = (
+                f"{self.indicator_fn.__name__}({period})"
+                if period != ""
+                else self.indicator_fn.__name__
+            )
 
-        name = self.kwargs.get(
-            "name", f"{self.indicator_fn.__name__}({self.args[0] if self.args else ''})"
-        )
         color = self.kwargs.get("color", None)
         width = self.kwargs.get("width", 1.5)
         dash = self.kwargs.get("dash", None)
         subplot = self.kwargs.get("subplot", False)
         height = self.kwargs.get("height", 0.2)
         yrange = self.kwargs.get("yrange", None)
+        hlines = self.kwargs.get("hlines", None)
 
         if subplot:
             trace = go.Scatter(
@@ -104,9 +115,9 @@ class LinePlotter(BasePlotter):
                 y=y,
                 mode="lines",
                 name=name,
-                line=dict(color=color, width=width, dash=dash),
+                line={"color": color, "width": width, "dash": dash},
             )
-            chart._add_subplot([trace], name, height, yrange)
+            chart._add_subplot([trace], name, height, yrange, hlines=hlines)
         else:
             chart._add_overlay(y, name, color=color, width=width, dash=dash)
 
@@ -115,14 +126,7 @@ class BandPlotter(BasePlotter):
     """Draws upper, middle, and lower bands with standard tonexty fill."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        upper, middle, lower = self.indicator_fn(
-            *inputs, *self.args, **indicator_kwargs
-        )
+        (upper, middle, lower), _, _ = self._compute(chart)
 
         name = self.kwargs.get("name", self.indicator_fn.__name__)
         fillcolor = self.kwargs.get("fillcolor", "rgba(173, 216, 230, 0.15)")
@@ -137,15 +141,10 @@ class BandPlotter(BasePlotter):
 
 
 class OscillatorPlotter(BasePlotter):
-    """Draws an oscillator line in a subplot with horizontal lines (e.g. RSI 70/30)."""
+    """Draws an oscillator line in a subplot with native horizontal reference lines."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        y = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        y, _, _ = self._compute(chart)
 
         name = self.kwargs.get("name", f"{self.indicator_fn.__name__}")
         color = self.kwargs.get("color", None)
@@ -154,31 +153,16 @@ class OscillatorPlotter(BasePlotter):
         hlines = self.kwargs.get("hlines", [])
 
         trace = go.Scatter(
-            x=chart.dt, y=y, mode="lines", name=name, line=dict(color=color)
+            x=chart.dt, y=y, mode="lines", name=name, line={"color": color}
         )
-        traces = [trace]
-        for hl in hlines:
-            traces.append(
-                go.Scatter(
-                    x=chart.dt,
-                    y=[hl] * len(chart.dt),
-                    showlegend=False,
-                    line=dict(color="rgba(128, 128, 128, 0.5)", dash="dash", width=1),
-                )
-            )
-        chart._add_subplot(traces, name, height, yrange)
+        chart._add_subplot([trace], name, height, yrange, hlines=hlines)
 
 
 class MACDPlotter(BasePlotter):
     """Draws MACD, signal line, and histogram bars."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        macd, signal, hist = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        (macd, signal, hist), _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
         inc = "#26a69a"
@@ -201,12 +185,7 @@ class StochasticPlotter(BasePlotter):
     """Draws slowk and slowd stochastic lines in a subplot."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        slowk, slowd = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        (slowk, slowd), _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
         traces = [
@@ -220,20 +199,13 @@ class AroonPlotter(BasePlotter):
     """Draws Aroon Up and Aroon Down lines."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        aroondown, aroonup = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        (aroondown, aroonup), _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
         traces = [
+            go.Scatter(x=chart.dt, y=aroonup, name="Aroon Up", line={"color": "green"}),
             go.Scatter(
-                x=chart.dt, y=aroonup, name="Aroon Up", line=dict(color="green")
-            ),
-            go.Scatter(
-                x=chart.dt, y=aroondown, name="Aroon Down", line=dict(color="red")
+                x=chart.dt, y=aroondown, name="Aroon Down", line={"color": "red"}
             ),
         ]
         chart._add_subplot(traces, "Aroon", height, [0, 100])
@@ -245,27 +217,31 @@ class ADXPlotter(BasePlotter):
     def plot(self, chart):
         import pytafast
 
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-        n = indicator_kwargs.get("timeperiod", 14)
+        adx, inputs, indicator_kwargs = self._compute(chart)
+        n = self.args[0] if self.args else indicator_kwargs.get("timeperiod", 14)
 
-        adx = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
         pdi = pytafast.PLUS_DI(*inputs, *self.args, **indicator_kwargs)
         mdi = pytafast.MINUS_DI(*inputs, *self.args, **indicator_kwargs)
 
         height = self.kwargs.get("height", 0.2)
         traces = [
-            go.Scatter(x=chart.dt, y=adx, name=f"ADX({n})", line=dict(color="black")),
+            go.Scatter(
+                x=chart.dt,
+                y=adx,
+                name=f"ADX({n})",
+                line={"color": chart._default_fg_color()},
+            ),
             go.Scatter(
                 x=chart.dt,
                 y=pdi,
                 name=f"+DI({n})",
-                line=dict(color="green", dash="dot"),
+                line={"color": "green", "dash": "dot"},
             ),
             go.Scatter(
-                x=chart.dt, y=mdi, name=f"-DI({n})", line=dict(color="red", dash="dot")
+                x=chart.dt,
+                y=mdi,
+                name=f"-DI({n})",
+                line={"color": "red", "dash": "dot"},
             ),
         ]
         chart._add_subplot(traces, "ADX", height)
@@ -288,7 +264,6 @@ class TDIPlotter(BasePlotter):
         rsi_price_line = pytafast.SMA(rsi, rsi_ma1)
         trade_signal_line = pytafast.SMA(rsi, rsi_ma2)
 
-        # Volatility Band around RSI
         u, m, lower = pytafast.BBANDS(rsi, bb_n, bb_sd, bb_sd)
 
         traces = [
@@ -296,31 +271,31 @@ class TDIPlotter(BasePlotter):
                 x=chart.dt,
                 y=rsi_price_line,
                 name="RSI Price Line",
-                line=dict(color="green", width=1.5),
+                line={"color": "green", "width": 1.5},
             ),
             go.Scatter(
                 x=chart.dt,
                 y=trade_signal_line,
                 name="Trade Signal",
-                line=dict(color="red", width=1.5),
+                line={"color": "red", "width": 1.5},
             ),
             go.Scatter(
                 x=chart.dt,
                 y=m,
                 name="Market Base Line",
-                line=dict(color="orange", width=2),
+                line={"color": "orange", "width": 2},
             ),
             go.Scatter(
                 x=chart.dt,
                 y=u,
                 name="VB Upper",
-                line=dict(color="rgba(0,0,255,0.2)", width=1),
+                line={"color": "rgba(0,0,255,0.2)", "width": 1},
             ),
             go.Scatter(
                 x=chart.dt,
                 y=lower,
                 name="VB Lower",
-                line=dict(color="rgba(0,0,255,0.2)", width=1),
+                line={"color": "rgba(0,0,255,0.2)", "width": 1},
                 fill="tonexty",
                 fillcolor="rgba(0,0,255,0.05)",
             ),
@@ -332,12 +307,7 @@ class KSTPlotter(BasePlotter):
     """Draws KST and KST Signal lines."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        k, s = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        (k, s), _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
         traces = [
@@ -351,17 +321,12 @@ class SMIPlotter(BasePlotter):
     """Draws SMI (Stochastic Momentum Index) and Signal lines."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        smi, signal = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        (smi, signal), _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
         traces = [
             go.Scatter(x=chart.dt, y=smi, name="SMI"),
-            go.Scatter(x=chart.dt, y=signal, name="Signal", line=dict(dash="dash")),
+            go.Scatter(x=chart.dt, y=signal, name="Signal", line={"dash": "dash"}),
         ]
         chart._add_subplot(traces, "SMI", height, [-100, 100])
 
@@ -408,7 +373,7 @@ class IchimokuPlotter(BasePlotter):
                 x=all_dt,
                 y=ssa_padded,
                 name="Senkou Span A",
-                line=dict(color="rgba(0, 255, 0, 0.3)", width=1),
+                line={"color": "rgba(0, 255, 0, 0.3)", "width": 1},
             )
         )
         chart.main_traces.append(
@@ -416,7 +381,7 @@ class IchimokuPlotter(BasePlotter):
                 x=all_dt,
                 y=ssb_padded,
                 name="Senkou Span B",
-                line=dict(color="rgba(255, 0, 0, 0.3)", width=1),
+                line={"color": "rgba(255, 0, 0, 0.3)", "width": 1},
                 fill="tonexty",
                 fillcolor="rgba(144, 238, 144, 0.1)",
             )
@@ -427,12 +392,7 @@ class ZigZagPlotter(BasePlotter):
     """Draws ZigZag line."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        zz = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        zz, _, _ = self._compute(chart)
         chart._add_overlay(zz, "ZigZag", "blue", 2, "dashdot")
 
 
@@ -440,19 +400,13 @@ class SARPlotter(BasePlotter):
     """Draws Parabolic SAR markers."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        s = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
-        color = "black" if "white" in chart.theme or "light" in chart.theme else "white"
+        s, _, _ = self._compute(chart)
         trace = go.Scatter(
             x=chart.dt,
             y=s,
             mode="markers",
             name="SAR",
-            marker=dict(color=color, size=4),
+            marker={"color": chart._default_fg_color(), "size": 4},
         )
         chart.main_traces.append(trace)
 
@@ -461,18 +415,13 @@ class EMVPlotter(BasePlotter):
     """Draws Ease of Movement (EMV) and Signal lines."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        v, sv = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
-        n = indicator_kwargs.get("timeperiod", 9)
+        (v, sv), _, indicator_kwargs = self._compute(chart)
+        n = self.args[0] if self.args else indicator_kwargs.get("timeperiod", 9)
 
         height = self.kwargs.get("height", 0.2)
         traces = [
-            go.Scatter(x=chart.dt, y=v, name="EMV", line=dict(width=1), opacity=0.5),
-            go.Scatter(x=chart.dt, y=sv, name=f"Signal({n})", line=dict(width=2)),
+            go.Scatter(x=chart.dt, y=v, name="EMV", line={"width": 1}, opacity=0.5),
+            go.Scatter(x=chart.dt, y=sv, name=f"Signal({n})", line={"width": 2}),
         ]
         chart._add_subplot(traces, "EMV", height)
 
@@ -481,12 +430,7 @@ class CMFPlotter(BasePlotter):
     """Draws Chaikin Money Flow line."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        v = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        v, _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
         trace = go.Scatter(x=chart.dt, y=v, name="CMF")
@@ -497,12 +441,7 @@ class OBVPlotter(BasePlotter):
     """Draws On-Balance Volume line with area fill."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-
-        v = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        v, _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.15)
         trace = go.Scatter(x=chart.dt, y=v, name="OBV", fill="tozeroy")
@@ -513,13 +452,8 @@ class DPOPlotter(BasePlotter):
     """Draws Detrended Price Oscillator as colored positive/negative bars."""
 
     def plot(self, chart):
-        inputs = self._map_inputs(chart)
-        sig = inspect.signature(self.indicator_fn)
-        params = list(sig.parameters.keys())
-        indicator_kwargs = self._get_indicator_kwargs(params)
-        n = indicator_kwargs.get("timeperiod", 10)
-
-        v = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
+        v, _, indicator_kwargs = self._compute(chart)
+        n = self.args[0] if self.args else indicator_kwargs.get("timeperiod", 10)
 
         height = self.kwargs.get("height", 0.2)
         trace = go.Bar(
@@ -550,7 +484,11 @@ class VolatilityPlotter(BasePlotter):
     def plot(self, chart):
         import pytafast
 
-        n = self.kwargs.get("n", 10)
+        n = (
+            self.args[0]
+            if self.args
+            else self.kwargs.get("timeperiod", self.kwargs.get("n", 10))
+        )
         v = pytafast.CHV(chart.H, chart.L, n)
 
         height = self.kwargs.get("height", 0.2)
@@ -585,7 +523,7 @@ class PatternsPlotter(BasePlotter):
                             for idx in hit_idx
                         ],
                         hoverinfo="text",
-                        marker=dict(symbol="triangle-down", size=8),
+                        marker={"symbol": "triangle-down", "size": 8},
                     )
                 )
                 first_pattern = False
@@ -597,9 +535,19 @@ class EnvelopePlotter(BasePlotter):
     def plot(self, chart):
         import pytafast
 
-        n = self.kwargs.get("n", 20)
-        p = self.kwargs.get("p", 2.5)
-        color = self.kwargs.get("color", "rgba(0, 0, 255, 0.1)")
+        n = (
+            self.args[0]
+            if len(self.args) > 0
+            else self.kwargs.get("timeperiod", self.kwargs.get("n", 20))
+        )
+        p = (
+            self.args[1]
+            if len(self.args) > 1
+            else self.kwargs.get("percentage", self.kwargs.get("p", 2.5))
+        )
+        color = self.kwargs.get(
+            "fillcolor", self.kwargs.get("color", "rgba(0, 0, 255, 0.1)")
+        )
 
         ma = pytafast.SMA(chart.C, n)
         u = ma * (1 + p / 100.0)

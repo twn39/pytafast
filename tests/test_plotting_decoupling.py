@@ -134,3 +134,65 @@ def test_evwma_clv_and_volatility_plotters(sample_data):
     vol_trace = next(t for t in fig.data if t.name == "ChaikinVol(10)")
     expected_chv = pytafast.CHV(chart.H, chart.L, 10)
     np.testing.assert_allclose(vol_trace.y, expected_chv, equal_nan=True)
+
+
+def test_datetime_index_and_lowercase_columns(sample_data):
+    df = sample_data.set_index("Date").rename(columns=str.lower)
+    chart = Chart(df, title="Lowercase Test", theme="dark")
+    fig = chart.add_sma(n=20).add_adx().add_sar().add_last().render()
+
+    assert fig.layout.title.text == "Lowercase Test"
+    assert (
+        fig.layout.template == go.Figure(layout_template="plotly_dark").layout.template
+    )
+    # Default candlestick should be prepended before overlays without mutating chart
+    assert isinstance(fig.data[0], go.Candlestick)
+    assert not chart._has_main_price
+    assert not any(isinstance(t, go.Candlestick) for t in chart.main_traces)
+    # Keyword argument period reflected in legend name
+    assert any(t.name == "SMA(20)" for t in fig.data)
+    # Dark-theme aware ADX and SAR foreground colors
+    adx_trace = next(t for t in fig.data if t.name == "ADX(14)")
+    sar_trace = next(t for t in fig.data if t.name == "SAR")
+    assert adx_trace.line.color == "#e5e7eb"
+    assert sar_trace.marker.color == "#e5e7eb"
+    assert fig.layout.annotations[0].bgcolor == "#1e1e1e"
+
+
+def test_missing_volume_raises_clear_error(sample_data):
+    df = sample_data.drop(columns=["Volume"])
+    chart = Chart(df)
+    with pytest.raises(ValueError, match="Volume"):
+        chart.add_obv()
+    with pytest.raises(ValueError, match="Volume"):
+        chart.add_evwma()
+
+
+def test_native_hlines_and_stub_aligned_kwargs(sample_data):
+    chart = (
+        Chart(sample_data)
+        .set_title("Native Hlines")
+        .hide_gaps(weekends=True, holidays=["2026-01-01"])
+        .add_rsi(timeperiod=14)
+        .add_roc(timeperiod=10)
+        .add_chv(timeperiod=12)
+        .add_envelope(timeperiod=15, percentage=3.0, fillcolor="rgba(255,0,0,0.1)")
+    )
+    fig = chart.render()
+
+    assert fig.layout.title.text == "Native Hlines"
+    # RSI (2 hlines) + ROC (1 hline) rendered as layout shapes, not dummy scatter traces
+    hline_ys = [s.y0 for s in fig.layout.shapes if s.type == "line"]
+    assert 30 in hline_ys and 70 in hline_ys and 0 in hline_ys
+    assert sum(1 for t in fig.data if t.name is None) == 0
+
+    # CHV alias & stub-aligned kwargs honored
+    assert any(t.name == "ChaikinVol(12)" for t in fig.data)
+    env_lower = next(t for t in fig.data if t.name == "Env Lower")
+    assert env_lower.fillcolor == "rgba(255,0,0,0.1)"
+
+    # Plotly requires `values` rangebreak before `bounds`
+    rbs = fig.layout.xaxis.rangebreaks
+    assert len(rbs) == 2
+    assert list(rbs[0].values) == ["2026-01-01"]
+    assert list(rbs[1].bounds) == ["sat", "mon"]
