@@ -1,32 +1,10 @@
-cmake_minimum_required(VERSION 3.15...3.27)
+cmake_minimum_required(VERSION 3.18...3.30)
 project(pytafast VERSION 0.5.3)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Build ta-lib
-# ta-lib provides a configure script, but CMake can build it directly if we list its sources.
-# Since ta-lib v0.6.4 is already a robust C library, a clean approach is either to use its configure/make (ExternalProject_Add) 
-# or just compile its `src` folder directly. Let's use `add_subdirectory` if it has CMake, else we build the sources.
-# Let's inspect ta-lib after checkout.
-
-if(WIN32 AND NOT DEFINED ENV{Platform})
-    if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-        # 64-bit target
-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64|arm64|aarch64")
-            set(ENV{Platform} "arm64")
-        else()
-            set(ENV{Platform} "x64")
-        endif()
-    else()
-        # 32-bit target
-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM|arm")
-            set(ENV{Platform} "arm")
-        else()
-            set(ENV{Platform} "x86")
-        endif()
-    endif()
-endif()
-
+# Build only the static ta-lib archive
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/ta-lib)
 
 # include Microsoft GSL (Guidelines Support Library)
@@ -34,7 +12,7 @@ include(FetchContent)
 FetchContent_Declare(
     Microsoft_GSL
     GIT_REPOSITORY https://github.com/microsoft/GSL.git
-    GIT_TAG v4.2.1
+    GIT_TAG v5.0.1
 )
 FetchContent_MakeAvailable(Microsoft_GSL)
 

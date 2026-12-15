@@ -3,6 +3,7 @@ import atexit
 import functools as _functools
 import sys as _sys
 import types as _types
+from typing import Any as _Any
 
 import numpy as np
 
@@ -272,12 +273,13 @@ __all__ = [
 ]
 
 # --- Module-level pandas detection (optimization #1) ---
+pd: _Any
 try:
     import pandas as pd
 
     _HAS_PANDAS = True
 except ImportError:
-    pd = None  # type: ignore
+    pd = None
     _HAS_PANDAS = False
 
 
@@ -461,7 +463,7 @@ def MAMA(inReal, fastlimit=0.5, slowlimit=0.05):
     return mama_out, fama_out
 
 
-def BBANDS(inReal, timeperiod=5, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA):
+def BBANDS(inReal, timeperiod=20, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA):
     """Bollinger Bands. Returns: (upperband, middleband, lowerband)"""
     is_series = _is_pandas_series(inReal)
     arr = _ensure_array(inReal)
@@ -510,21 +512,23 @@ CMO = _make_single("CMO", 14)
 TRIX = _make_single("TRIX", 30)
 
 
-def APO(inReal, fastperiod=12, slowperiod=26, matype=0):
+def APO(inReal, fastperiod=12, slowperiod=26, matype=1):
     """Absolute Price Oscillator."""
     is_series = _is_pandas_series(inReal)
     arr = _ensure_array(inReal)
-    out = pytafast_ext.APO(arr, fastperiod, slowperiod, matype)
+    ma_int = int(matype.value) if isinstance(matype, MAType) else int(matype)
+    out = pytafast_ext.APO(arr, fastperiod, slowperiod, ma_int)
     if is_series:
         return pd.Series(out, index=inReal.index, name="APO")
     return out
 
 
-def PPO(inReal, fastperiod=12, slowperiod=26, matype=0):
+def PPO(inReal, fastperiod=12, slowperiod=26, matype=1):
     """Percentage Price Oscillator."""
     is_series = _is_pandas_series(inReal)
     arr = _ensure_array(inReal)
-    out = pytafast_ext.PPO(arr, fastperiod, slowperiod, matype)
+    ma_int = int(matype.value) if isinstance(matype, MAType) else int(matype)
+    out = pytafast_ext.PPO(arr, fastperiod, slowperiod, ma_int)
     if is_series:
         return pd.Series(out, index=inReal.index, name="PPO")
     return out

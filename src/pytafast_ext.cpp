@@ -230,7 +230,7 @@ NB_MODULE(pytafast_ext, m) {
   // --- Overlap Studies ---
   m.def("SMA", &sma, "inReal"_a, "optInTimePeriod"_a = 30);
   m.def("EMA", &ema, "inReal"_a, "optInTimePeriod"_a = 30);
-  m.def("BBANDS", &bbands, "inReal"_a, "optInTimePeriod"_a = 5,
+  m.def("BBANDS", &bbands, "inReal"_a, "optInTimePeriod"_a = 20,
         "optInNbDevUp"_a = 2.0, "optInNbDevDn"_a = 2.0, "optInMAType"_a = 0);
   m.def("DEMA", &dema, "inReal"_a, "optInTimePeriod"_a = 30);
   m.def("KAMA", &kama, "inReal"_a, "optInTimePeriod"_a = 30);
@@ -277,9 +277,9 @@ NB_MODULE(pytafast_ext, m) {
   m.def("MOM", &mom, "inReal"_a, "optInTimePeriod"_a = 10);
   m.def("CMO", &cmo, "inReal"_a, "optInTimePeriod"_a = 14);
   m.def("APO", &apo, "inReal"_a, "optInFastPeriod"_a = 12,
-        "optInSlowPeriod"_a = 26, "optInMAType"_a = 0);
+        "optInSlowPeriod"_a = 26, "optInMAType"_a = 1);
   m.def("PPO", &ppo, "inReal"_a, "optInFastPeriod"_a = 12,
-        "optInSlowPeriod"_a = 26, "optInMAType"_a = 0);
+        "optInSlowPeriod"_a = 26, "optInMAType"_a = 1);
   m.def("TRIX", &trix, "inReal"_a, "optInTimePeriod"_a = 30);
   m.def("AROON", &aroon, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);
   m.def("AROONOSC", &aroonosc, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);

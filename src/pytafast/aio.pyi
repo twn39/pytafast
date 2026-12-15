@@ -32,7 +32,7 @@ async def APO(
     inReal: ArrayLike,
     fastperiod: int = 12,
     slowperiod: int = 26,
-    matype: Union[int, MAType] = 0,
+    matype: Union[int, MAType] = 1,
 ) -> ArrayLike: ...
 async def AROON(
     inHigh: ArrayLike, inLow: ArrayLike, timeperiod: int = 14
@@ -51,7 +51,7 @@ async def AVGPRICE(
 ) -> ArrayLike: ...
 async def BBANDS(
     inReal: ArrayLike,
-    timeperiod: int = 5,
+    timeperiod: int = 20,
     nbdevup: float = 2.0,
     nbdevdn: float = 2.0,
     matype: Union[int, MAType] = MAType.SMA,
@@ -417,7 +417,7 @@ async def PPO(
     inReal: ArrayLike,
     fastperiod: int = 12,
     slowperiod: int = 26,
-    matype: Union[int, MAType] = 0,
+    matype: Union[int, MAType] = 1,
 ) -> ArrayLike: ...
 async def ROC(inReal: ArrayLike, timeperiod: int = 10) -> ArrayLike: ...
 async def ROCP(inReal: ArrayLike, timeperiod: int = 10) -> ArrayLike: ...

@@ -23,7 +23,7 @@ def SMA(inReal: np.ndarray, optInTimePeriod: int = 30) -> np.ndarray: ...
 def EMA(inReal: np.ndarray, optInTimePeriod: int = 30) -> np.ndarray: ...
 def BBANDS(
     inReal: np.ndarray,
-    optInTimePeriod: int = 5,
+    optInTimePeriod: int = 20,
     optInNbDevUp: float = 2.0,
     optInNbDevDn: float = 2.0,
     optInMAType: int = 0,
@@ -118,13 +118,13 @@ def APO(
     inReal: np.ndarray,
     optInFastPeriod: int = 12,
     optInSlowPeriod: int = 26,
-    optInMAType: int = 0,
+    optInMAType: int = 1,
 ) -> np.ndarray: ...
 def PPO(
     inReal: np.ndarray,
     optInFastPeriod: int = 12,
     optInSlowPeriod: int = 26,
-    optInMAType: int = 0,
+    optInMAType: int = 1,
 ) -> np.ndarray: ...
 def TRIX(inReal: np.ndarray, optInTimePeriod: int = 30) -> np.ndarray: ...
 def AROON(

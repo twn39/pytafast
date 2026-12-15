@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build-core>=0.4.3", "nanobind>=2.11.0"]
+requires = ["scikit-build-core>=1.1.2", "nanobind>=3.1.0"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -23,8 +23,8 @@ classifiers = [
 ]
 dependencies = [
     "numpy",
-    "pandas",
-    "plotly>=6.5.2",
+    "pandas>=3.1.2",
+    "plotly>=7.2.0",
 ]
 authors = [
   {name = "curry tang", email = "twn39@163.com"}
@@ -36,15 +36,17 @@ Repository = "https://github.com/twn39/pytafast"
 Issues = "https://github.com/twn39/pytafast/issues"
 
 [tool.scikit-build]
-minimum-version = "0.4"
+minimum-version = "1.0"
 cmake.build-type = "Release"
 sdist.include = [
     "data/*.csv",
     "third_party/ta-lib/src/**/*",
     "third_party/ta-lib/include/**/*",
+    "third_party/ta-lib/cmake/**/*",
     "third_party/ta-lib/CMakeLists.txt",
-    "third_party/ta-lib/ta_lib.cmake", 
-    "third_party/ta-lib/ta-lib-config.cmake.in",
+    "third_party/ta-lib/configure.ac",
+    "third_party/ta-lib/VERSION",
+    "third_party/ta-lib/ta-lib.pc.in",
     "third_party/nanobind/src/**/*",
     "third_party/nanobind/include/**/*",
     "third_party/nanobind/ext/**/*",
@@ -52,12 +54,11 @@ sdist.include = [
     "third_party/nanobind/CMakeLists.txt",
 ]
 sdist.exclude = [
-    "third_party/ta-lib/ide/**/*",
     "third_party/ta-lib/dist/**/*",
-    "third_party/ta-lib/dotnet/**/*",
-    "third_party/ta-lib/java/**/*",
     "third_party/ta-lib/docs/**/*",
-    "third_party/ta-lib/swig/**/*",
+    "third_party/ta-lib/ta_codegen/**/*",
+    "third_party/ta-lib/ta_ref/**/*",
+    "third_party/ta-lib/website/**/*",
     "third_party/nanobind/docs/**/*",
     "third_party/**/*.deb",
     "third_party/**/*.msi",
@@ -70,15 +71,15 @@ sdist.exclude = [
 
 [dependency-groups]
 dev = [
-    "ta-lib>=0.6.8",
-    "pytest-benchmark>=4.0.0",
+    "ta-lib>=0.8.4",
+    "pytest-benchmark>=5.3.1",
     "akshare>=1.18.27",
-    "clang-tidy>=21.1.6",
-    "pytest>=9.0.2",
-    "pytest-cov>=6.0.0",
-    "psutil>=7.0.0",
-    "kaleido>=0.2.1",
-    "ty>=0.0.21",
+    "clang-tidy>=23.1.6",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "psutil>=7.2.2",
+    "kaleido>=1.5.0",
+    "ty>=1.4.0",
     "wolframclient>=1.4.0",
 ]
 docs = [
@@ -91,3 +92,6 @@ docs = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ty.src]
+exclude = ["third_party"]
