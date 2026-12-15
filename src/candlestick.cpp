@@ -3,8 +3,6 @@
 #include "bindings.h"
 #include "common.h"
 
-using IntArrayOUT = nb::ndarray<int, nb::numpy, nb::ndim<1>>;
-
 // Macro for standard CDL functions (OHLC → int, no extra params)
 #define CDL_FUNC(NAME, TA_FUNC)                                                \
   IntArrayOUT NAME(DoubleArrayIN inOpen, DoubleArrayIN inHigh,                 \

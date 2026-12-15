@@ -17,6 +17,11 @@ namespace nb = nanobind;
 using DoubleArrayIN =
     nb::ndarray<nb::device::cpu, const double, nb::c_contig, nb::ndim<1>>;
 using DoubleArrayOUT = nb::ndarray<nb::numpy, double, nb::ndim<1>>;
+using IntArrayOUT = nb::ndarray<nb::numpy, int, nb::ndim<1>>;
+using DoubleArray2OUT = nb::typed<nb::tuple, DoubleArrayOUT, DoubleArrayOUT>;
+using DoubleArray3OUT =
+    nb::typed<nb::tuple, DoubleArrayOUT, DoubleArrayOUT, DoubleArrayOUT>;
+using IntArray2OUT = nb::typed<nb::tuple, IntArrayOUT, IntArrayOUT>;
 
 constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
 
@@ -103,8 +108,8 @@ DoubleArrayOUT apply_ta_func(size_t size, int lookback, const char *name,
 }
 
 template <typename Func>
-nb::tuple apply_ta_func_2out(size_t size, int lookback, const char *name,
-                             Func &&compute_func) {
+DoubleArray2OUT apply_ta_func_2out(size_t size, int lookback, const char *name,
+                                   Func &&compute_func) {
   if (lookback < 0) {
     throw std::invalid_argument(std::string(name) +
                                 ": Invalid parameter (lookback < 0)");
@@ -126,8 +131,8 @@ nb::tuple apply_ta_func_2out(size_t size, int lookback, const char *name,
 }
 
 template <typename Func>
-nb::tuple apply_ta_func_3out(size_t size, int lookback, const char *name,
-                             Func &&compute_func) {
+DoubleArray3OUT apply_ta_func_3out(size_t size, int lookback, const char *name,
+                                   Func &&compute_func) {
   if (lookback < 0) {
     throw std::invalid_argument(std::string(name) +
                                 ": Invalid parameter (lookback < 0)");

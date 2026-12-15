@@ -203,7 +203,7 @@ DoubleArrayOUT ta_sum(DoubleArrayIN inReal, int optInTimePeriod = 30) {
 // ---------------------------------------------------------
 // MINMAX - Lowest and Highest values over period
 // ---------------------------------------------------------
-nb::tuple minmax(DoubleArrayIN inReal, int optInTimePeriod = 30) {
+DoubleArray2OUT minmax(DoubleArrayIN inReal, int optInTimePeriod = 30) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
@@ -220,9 +220,8 @@ nb::tuple minmax(DoubleArrayIN inReal, int optInTimePeriod = 30) {
 // ---------------------------------------------------------
 // MINMAXINDEX - Indexes of lowest and highest values
 // ---------------------------------------------------------
-nb::tuple minmaxindex(DoubleArrayIN inReal, int optInTimePeriod = 30) {
+IntArray2OUT minmaxindex(DoubleArrayIN inReal, int optInTimePeriod = 30) {
   if (inReal.size() == 0) {
-    using IntArrayOUT = nb::ndarray<int, nb::numpy, nb::ndim<1>>;
     auto emptyMin = IntArrayOUT(nullptr, {0}, nb::handle());
     auto emptyMax = IntArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(emptyMin, emptyMax);
@@ -247,7 +246,6 @@ nb::tuple minmaxindex(DoubleArrayIN inReal, int optInTimePeriod = 30) {
   }
   check_ta_retcode(retCode, "TA_MINMAXINDEX");
 
-  using IntArrayOUT = nb::ndarray<int, nb::numpy, nb::ndim<1>>;
   return nb::make_tuple(IntArrayOUT(outMinIdx.get(), {size}, ownerMin),
                         IntArrayOUT(outMaxIdx.get(), {size}, ownerMax));
 }

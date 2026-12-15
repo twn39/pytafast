@@ -33,9 +33,9 @@ DoubleArrayOUT ema(DoubleArrayIN inReal, int optInTimePeriod = 30) {
 // ---------------------------------------------------------
 // BOLLINGER BANDS (BBANDS)
 // ---------------------------------------------------------
-nb::tuple bbands(DoubleArrayIN inReal, int optInTimePeriod = 5,
-                 double optInNbDevUp = 2.0, double optInNbDevDn = 2.0,
-                 int optInMAType = 0) {
+DoubleArray3OUT bbands(DoubleArrayIN inReal, int optInTimePeriod = 20,
+                       double optInNbDevUp = 2.0, double optInNbDevDn = 2.0,
+                       int optInMAType = 0) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty, empty);
@@ -84,8 +84,8 @@ DoubleArrayOUT kama(DoubleArrayIN inReal, int optInTimePeriod = 30) {
 // ---------------------------------------------------------
 // MESA ADAPTIVE MOVING AVERAGE (MAMA)
 // ---------------------------------------------------------
-nb::tuple mama(DoubleArrayIN inReal, double optInFastLimit = 0.5,
-               double optInSlowLimit = 0.05) {
+DoubleArray2OUT mama(DoubleArrayIN inReal, double optInFastLimit = 0.5,
+                     double optInSlowLimit = 0.05) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);

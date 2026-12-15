@@ -36,7 +36,7 @@ DoubleArrayOUT ht_dcphase(DoubleArrayIN inReal) {
 // ---------------------------------------------------------
 // HILBERT TRANSFORM - PHASOR COMPONENTS (HT_PHASOR)
 // ---------------------------------------------------------
-nb::tuple ht_phasor(DoubleArrayIN inReal) {
+DoubleArray2OUT ht_phasor(DoubleArrayIN inReal) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
@@ -52,7 +52,7 @@ nb::tuple ht_phasor(DoubleArrayIN inReal) {
 // ---------------------------------------------------------
 // HILBERT TRANSFORM - SINE WAVE (HT_SINE)
 // ---------------------------------------------------------
-nb::tuple ht_sine(DoubleArrayIN inReal) {
+DoubleArray2OUT ht_sine(DoubleArrayIN inReal) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
@@ -84,8 +84,7 @@ DoubleArrayOUT ht_trendline(DoubleArrayIN inReal) {
 // HILBERT TRANSFORM - TREND VS CYCLE MODE (HT_TRENDMODE)
 // Returns integer array (0=cycle, 1=trend)
 // ---------------------------------------------------------
-nb::ndarray<int, nb::numpy, nb::ndim<1>> ht_trendmode(DoubleArrayIN inReal) {
-  using IntArrayOUT = nb::ndarray<int, nb::numpy, nb::ndim<1>>;
+IntArrayOUT ht_trendmode(DoubleArrayIN inReal) {
   if (inReal.size() == 0) return IntArrayOUT(nullptr, {0}, nb::handle());
   size_t size = inReal.shape(0);
   int lookback = TA_HT_TRENDMODE_Lookback();

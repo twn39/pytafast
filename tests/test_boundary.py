@@ -1029,3 +1029,22 @@ class TestPublicAPI:
         assert isinstance(res, pd.Series)
         assert res.name == "CMF"
         assert res.index.equals(idx)
+
+    def test_ext_stub_and_py_typed_installed(self):
+        from pathlib import Path
+
+        ext_dir = Path(pytafast.pytafast_ext.__file__).parent
+        installed_stub = ext_dir / "pytafast_ext.pyi"
+        assert installed_stub.is_file(), f"Missing generated stub: {installed_stub}"
+        assert (ext_dir / "py.typed").is_file(), f"Missing py.typed in {ext_dir}"
+
+        repo_stub = (
+            Path(__file__).resolve().parent.parent
+            / "src"
+            / "pytafast"
+            / "pytafast_ext.pyi"
+        )
+        if repo_stub.is_file() and repo_stub.resolve() != installed_stub.resolve():
+            assert repo_stub.read_text().splitlines() == (
+                installed_stub.read_text().splitlines()
+            ), "src/pytafast/pytafast_ext.pyi drifted from nanobind_add_stub output"

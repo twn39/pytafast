@@ -19,8 +19,8 @@ DoubleArrayOUT rsi(DoubleArrayIN inReal, int optInTimePeriod = 14) {
 // ---------------------------------------------------------
 // MOVING AVERAGE CONVERGENCE/DIVERGENCE (MACD)
 // ---------------------------------------------------------
-nb::tuple macd(DoubleArrayIN inReal, int optInFastPeriod = 12,
-               int optInSlowPeriod = 26, int optInSignalPeriod = 9) {
+DoubleArray3OUT macd(DoubleArrayIN inReal, int optInFastPeriod = 12,
+                     int optInSlowPeriod = 26, int optInSignalPeriod = 9) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty, empty);
@@ -40,10 +40,10 @@ nb::tuple macd(DoubleArrayIN inReal, int optInFastPeriod = 12,
 // ---------------------------------------------------------
 // MACD WITH CONTROLLABLE MA TYPE (MACDEXT)
 // ---------------------------------------------------------
-nb::tuple macdext(DoubleArrayIN inReal, int optInFastPeriod = 12,
-                  int optInFastMAType = 0, int optInSlowPeriod = 26,
-                  int optInSlowMAType = 0, int optInSignalPeriod = 9,
-                  int optInSignalMAType = 0) {
+DoubleArray3OUT macdext(DoubleArrayIN inReal, int optInFastPeriod = 12,
+                        int optInFastMAType = 0, int optInSlowPeriod = 26,
+                        int optInSlowMAType = 0, int optInSignalPeriod = 9,
+                        int optInSignalMAType = 0) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty, empty);
@@ -69,7 +69,7 @@ nb::tuple macdext(DoubleArrayIN inReal, int optInFastPeriod = 12,
 // ---------------------------------------------------------
 // MACD FIX (12, 26, 9)
 // ---------------------------------------------------------
-nb::tuple macdfix(DoubleArrayIN inReal, int optInSignalPeriod = 9) {
+DoubleArray3OUT macdfix(DoubleArrayIN inReal, int optInSignalPeriod = 9) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty, empty);
@@ -87,10 +87,10 @@ nb::tuple macdfix(DoubleArrayIN inReal, int optInSignalPeriod = 9) {
 // ---------------------------------------------------------
 // STOCHASTIC (STOCH)
 // ---------------------------------------------------------
-nb::tuple stoch(DoubleArrayIN inHigh, DoubleArrayIN inLow,
-                DoubleArrayIN inClose, int optInFastK_Period = 5,
-                int optInSlowK_Period = 3, int optInSlowK_MAType = 0,
-                int optInSlowD_Period = 3, int optInSlowD_MAType = 0) {
+DoubleArray2OUT stoch(DoubleArrayIN inHigh, DoubleArrayIN inLow,
+                      DoubleArrayIN inClose, int optInFastK_Period = 5,
+                      int optInSlowK_Period = 3, int optInSlowK_MAType = 0,
+                      int optInSlowD_Period = 3, int optInSlowD_MAType = 0) {
   if (inHigh.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
@@ -116,9 +116,9 @@ nb::tuple stoch(DoubleArrayIN inHigh, DoubleArrayIN inLow,
 // ---------------------------------------------------------
 // STOCHASTIC FAST (STOCHF)
 // ---------------------------------------------------------
-nb::tuple stochf(DoubleArrayIN inHigh, DoubleArrayIN inLow,
-                 DoubleArrayIN inClose, int optInFastK_Period = 5,
-                 int optInFastD_Period = 3, int optInFastD_MAType = 0) {
+DoubleArray2OUT stochf(DoubleArrayIN inHigh, DoubleArrayIN inLow,
+                       DoubleArrayIN inClose, int optInFastK_Period = 5,
+                       int optInFastD_Period = 3, int optInFastD_MAType = 0) {
   if (inHigh.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
@@ -141,9 +141,9 @@ nb::tuple stochf(DoubleArrayIN inHigh, DoubleArrayIN inLow,
 // ---------------------------------------------------------
 // STOCHASTIC RSI (STOCHRSI)
 // ---------------------------------------------------------
-nb::tuple stochrsi(DoubleArrayIN inReal, int optInTimePeriod = 14,
-                   int optInFastK_Period = 5, int optInFastD_Period = 3,
-                   int optInFastD_MAType = 0) {
+DoubleArray2OUT stochrsi(DoubleArrayIN inReal, int optInTimePeriod = 14,
+                         int optInFastK_Period = 5, int optInFastD_Period = 3,
+                         int optInFastD_MAType = 0) {
   if (inReal.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
@@ -312,8 +312,8 @@ DoubleArrayOUT trix(DoubleArrayIN inReal, int optInTimePeriod = 30) {
 // ---------------------------------------------------------
 // AROON (AROON)
 // ---------------------------------------------------------
-nb::tuple aroon(DoubleArrayIN inHigh, DoubleArrayIN inLow,
-                int optInTimePeriod = 14) {
+DoubleArray2OUT aroon(DoubleArrayIN inHigh, DoubleArrayIN inLow,
+                      int optInTimePeriod = 14) {
   if (inHigh.size() == 0) {
     auto empty = DoubleArrayOUT(nullptr, {0}, nb::handle());
     return nb::make_tuple(empty, empty);
