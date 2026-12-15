@@ -196,6 +196,8 @@ __all__ = [
     "GMMA",
     "keltnerChannels",
     "CMF",
+    "CLV",
+    "CHV",
     "DPO",
     "EMV",
     "VHF",
@@ -1268,6 +1270,36 @@ def CMF(inHigh, inLow, inClose, inVolume, timeperiod=20):
     return SUM(vol_clv, timeperiod) / SUM(v, timeperiod)
 
 
+def CLV(inHigh, inLow, inClose):
+    """Close Location Value."""
+    is_series = _is_pandas_series(inClose)
+    h = _ensure_array(inHigh)
+    low_val = _ensure_array(inLow)
+    c = _ensure_array(inClose)
+    den = h - low_val
+    with np.errstate(divide="ignore", invalid="ignore"):
+        clv = np.where(den != 0.0, ((c - low_val) - (h - c)) / den, 0.0)
+    clv = np.where(np.isfinite(clv), clv, 0.0)
+    if is_series:
+        return pd.Series(clv, index=inClose.index, name="CLV")
+    return clv
+
+
+def CHV(inHigh, inLow, timeperiod=10):
+    """Chaikin Volatility (percentage ROC of EMA(High - Low))."""
+    is_series = _is_pandas_series(inHigh)
+    h = _ensure_array(inHigh)
+    low_val = _ensure_array(inLow)
+    ema_hl = EMA(h - low_val, timeperiod)
+    out = np.full_like(ema_hl, np.nan)
+    valid_start = timeperiod - 1
+    if len(ema_hl) > valid_start:
+        out[valid_start:] = ROC(ema_hl[valid_start:], timeperiod)
+    if is_series:
+        return pd.Series(out, index=inHigh.index, name="CHV")
+    return out
+
+
 def DPO(inReal, timeperiod=10):
     """Detrended Price Oscillator."""
     arr = _ensure_array(inReal)
@@ -1542,6 +1574,8 @@ _ALL_FUNCTIONS = [
     "GMMA",
     "keltnerChannels",
     "CMF",
+    "CLV",
+    "CHV",
     "DPO",
     "EMV",
     "VHF",

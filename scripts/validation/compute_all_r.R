@@ -41,8 +41,7 @@ results$ROCR100 <- as.numeric((C / c_lag10) * 100)
 
 results$CCI <- as.numeric(CCI(cbind(H, L, C), n = 14))
 results$MFI <- as.numeric(MFI(cbind(H, L, C), V, n = 14))
-wpr <- WPR(cbind(H, L, C), n = 14)
-results$WILLR <- as.numeric((wpr - 1) * 100)
+results$WILLR <- as.numeric(-100 * WPR(cbind(H, L, C), n = 14))
 
 aroon_res <- aroon(cbind(H, L), n = 14)
 results$AROON_0 <- as.numeric(aroon_res[, "aroonDn"])
@@ -53,7 +52,7 @@ results$AROONOSC <- as.numeric(results$AROON_1 - results$AROON_0)
 atr_res <- ATR(cbind(H, L, C), n = 14, maType = "EMA", wilder = TRUE)
 results$ATR <- as.numeric(atr_res[, "atr"])
 results$TRANGE <- as.numeric(TR(cbind(H, L, C))[, "tr"])
-results$STDDEV <- as.numeric(runSD(C, n = 5))
+results$STDDEV <- as.numeric(runSD(C, n = 5, sample = FALSE))
 
 # --- Volume ---
 results$OBV <- as.numeric(OBV(C, V))

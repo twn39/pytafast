@@ -82,7 +82,6 @@ dev = [
     "psutil>=7.2.2",
     "kaleido>=1.5.0",
     "ty>=1.4.0",
-    "wolframclient>=1.4.0",
 ]
 docs = [
     "furo>=2025.12.19",
