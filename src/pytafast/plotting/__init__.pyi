@@ -109,5 +109,8 @@ class Chart:
     ) -> T: ...
 
 def register_custom_indicator(
-    name: str, plotter_cls: Any, **default_kwargs: Any
+    name: str,
+    plotter_cls: Any,
+    indicator_fn: Any = None,
+    **default_kwargs: Any,
 ) -> None: ...

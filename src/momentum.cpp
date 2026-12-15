@@ -1,3 +1,4 @@
+#include "bindings.h"
 #include "common.h"
 
 // ---------------------------------------------------------
@@ -566,4 +567,61 @@ DoubleArrayOUT bop(DoubleArrayIN inOpen, DoubleArrayIN inHigh,
                                        inLow.data(), inClose.data(), outBegIdx,
                                        outNBElement, outData);
                        });
+}
+
+void bind_momentum(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("RSI", &rsi, "inReal"_a, "optInTimePeriod"_a = 14);
+  m.def("MACD", &macd, "inReal"_a, "optInFastPeriod"_a = 12,
+        "optInSlowPeriod"_a = 26, "optInSignalPeriod"_a = 9);
+  m.def("MACDEXT", &macdext, "inReal"_a, "optInFastPeriod"_a = 12,
+        "optInFastMAType"_a = 0, "optInSlowPeriod"_a = 26,
+        "optInSlowMAType"_a = 0, "optInSignalPeriod"_a = 9,
+        "optInSignalMAType"_a = 0);
+  m.def("MACDFIX", &macdfix, "inReal"_a, "optInSignalPeriod"_a = 9);
+  m.def("ROC", &roc, "inReal"_a, "optInTimePeriod"_a = 10);
+  m.def("ROCP", &rocp, "inReal"_a, "optInTimePeriod"_a = 10);
+  m.def("ROCR", &rocr, "inReal"_a, "optInTimePeriod"_a = 10);
+  m.def("ROCR100", &rocr100, "inReal"_a, "optInTimePeriod"_a = 10);
+  m.def("STOCH", &stoch, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInFastK_Period"_a = 5, "optInSlowK_Period"_a = 3,
+        "optInSlowK_MAType"_a = 0, "optInSlowD_Period"_a = 3,
+        "optInSlowD_MAType"_a = 0);
+  m.def("STOCHF", &stochf, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInFastK_Period"_a = 5, "optInFastD_Period"_a = 3,
+        "optInFastD_MAType"_a = 0);
+  m.def("STOCHRSI", &stochrsi, "inReal"_a, "optInTimePeriod"_a = 14,
+        "optInFastK_Period"_a = 5, "optInFastD_Period"_a = 3,
+        "optInFastD_MAType"_a = 0);
+  m.def("MOM", &mom, "inReal"_a, "optInTimePeriod"_a = 10);
+  m.def("CMO", &cmo, "inReal"_a, "optInTimePeriod"_a = 14);
+  m.def("APO", &apo, "inReal"_a, "optInFastPeriod"_a = 12,
+        "optInSlowPeriod"_a = 26, "optInMAType"_a = 1);
+  m.def("PPO", &ppo, "inReal"_a, "optInFastPeriod"_a = 12,
+        "optInSlowPeriod"_a = 26, "optInMAType"_a = 1);
+  m.def("TRIX", &trix, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("AROON", &aroon, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);
+  m.def("AROONOSC", &aroonosc, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);
+  m.def("ADX", &adx, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("ADXR", &adxr, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("DX", &dx, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("MINUS_DI", &minus_di, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("MINUS_DM", &minus_dm, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);
+  m.def("PLUS_DI", &plus_di, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("PLUS_DM", &plus_dm, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);
+  m.def("WILLR", &willr, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("MFI", &mfi, "inHigh"_a, "inLow"_a, "inClose"_a, "inVolume"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("CCI", &cci, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("ULTOSC", &ultosc, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod1"_a = 7, "optInTimePeriod2"_a = 14,
+        "optInTimePeriod3"_a = 28);
+  m.def("BOP", &bop, "inOpen"_a, "inHigh"_a, "inLow"_a, "inClose"_a);
 }

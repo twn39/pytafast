@@ -1,3 +1,4 @@
+#include "bindings.h"
 #include "common.h"
 
 // ---------------------------------------------------------
@@ -57,4 +58,12 @@ DoubleArrayOUT adosc(DoubleArrayIN inHigh, DoubleArrayIN inLow,
                         optInFastPeriod, optInSlowPeriod, outBegIdx,
                         outNBElement, outData);
       });
+}
+
+void bind_volume(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("OBV", &obv, "inReal"_a, "inVolume"_a);
+  m.def("AD", &ad, "inHigh"_a, "inLow"_a, "inClose"_a, "inVolume"_a);
+  m.def("ADOSC", &adosc, "inHigh"_a, "inLow"_a, "inClose"_a, "inVolume"_a,
+        "optInFastPeriod"_a = 3, "optInSlowPeriod"_a = 10);
 }

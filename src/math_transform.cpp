@@ -1,5 +1,6 @@
 // Math Transforms: ACOS, ASIN, ATAN, CEIL, COS, COSH, EXP, FLOOR, LN, LOG10,
 // SIN, SINH, SQRT, TAN, TANH
+#include "bindings.h"
 #include "common.h"
 
 // Helper macro for single-input no-param transforms
@@ -37,3 +38,22 @@ MATH_TRANSFORM_FUNC(ta_tan, TA_TAN)
 MATH_TRANSFORM_FUNC(ta_tanh, TA_TANH)
 
 #undef MATH_TRANSFORM_FUNC
+
+void bind_math_transform(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("ACOS", &ta_acos, "inReal"_a);
+  m.def("ASIN", &ta_asin, "inReal"_a);
+  m.def("ATAN", &ta_atan, "inReal"_a);
+  m.def("CEIL", &ta_ceil, "inReal"_a);
+  m.def("COS", &ta_cos, "inReal"_a);
+  m.def("COSH", &ta_cosh, "inReal"_a);
+  m.def("EXP", &ta_exp, "inReal"_a);
+  m.def("FLOOR", &ta_floor, "inReal"_a);
+  m.def("LN", &ta_ln, "inReal"_a);
+  m.def("LOG10", &ta_log10, "inReal"_a);
+  m.def("SIN", &ta_sin, "inReal"_a);
+  m.def("SINH", &ta_sinh, "inReal"_a);
+  m.def("SQRT", &ta_sqrt, "inReal"_a);
+  m.def("TAN", &ta_tan, "inReal"_a);
+  m.def("TANH", &ta_tanh, "inReal"_a);
+}

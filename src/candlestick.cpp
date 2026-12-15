@@ -1,5 +1,6 @@
 // Candlestick Pattern Recognition Functions
 // All take OHLC input, output integer array (100, -100, or 0)
+#include "bindings.h"
 #include "common.h"
 
 using IntArrayOUT = nb::ndarray<int, nb::numpy, nb::ndim<1>>;
@@ -117,3 +118,77 @@ CDL_FUNC_PEN(cdlmorningstar, TA_CDLMORNINGSTAR, 0.3)
 
 #undef CDL_FUNC
 #undef CDL_FUNC_PEN
+
+void bind_candlestick(nb::module_ &m) {
+  using namespace nb::literals;
+
+#define CDL_BIND(NAME, FUNC)                                                   \
+  m.def(#NAME, &FUNC, "inOpen"_a, "inHigh"_a, "inLow"_a, "inClose"_a)
+  CDL_BIND(CDL2CROWS, cdl2crows);
+  CDL_BIND(CDL3BLACKCROWS, cdl3blackcrows);
+  CDL_BIND(CDL3INSIDE, cdl3inside);
+  CDL_BIND(CDL3LINESTRIKE, cdl3linestrike);
+  CDL_BIND(CDL3OUTSIDE, cdl3outside);
+  CDL_BIND(CDL3STARSINSOUTH, cdl3starsinsouth);
+  CDL_BIND(CDL3WHITESOLDIERS, cdl3whitesoldiers);
+  CDL_BIND(CDLADVANCEBLOCK, cdladvanceblock);
+  CDL_BIND(CDLBELTHOLD, cdlbelthold);
+  CDL_BIND(CDLBREAKAWAY, cdlbreakaway);
+  CDL_BIND(CDLCLOSINGMARUBOZU, cdlclosingmarubozu);
+  CDL_BIND(CDLCONCEALBABYSWALL, cdlconcealbabyswall);
+  CDL_BIND(CDLCOUNTERATTACK, cdlcounterattack);
+  CDL_BIND(CDLDOJI, cdldoji);
+  CDL_BIND(CDLDOJISTAR, cdldojistar);
+  CDL_BIND(CDLDRAGONFLYDOJI, cdldragonflydoji);
+  CDL_BIND(CDLENGULFING, cdlengulfing);
+  CDL_BIND(CDLGAPSIDESIDEWHITE, cdlgapsidesidewhite);
+  CDL_BIND(CDLGRAVESTONEDOJI, cdlgravestonedoji);
+  CDL_BIND(CDLHAMMER, cdlhammer);
+  CDL_BIND(CDLHANGINGMAN, cdlhangingman);
+  CDL_BIND(CDLHARAMI, cdlharami);
+  CDL_BIND(CDLHARAMICROSS, cdlharamicross);
+  CDL_BIND(CDLHIGHWAVE, cdlhighwave);
+  CDL_BIND(CDLHIKKAKE, cdlhikkake);
+  CDL_BIND(CDLHIKKAKEMOD, cdlhikkakemod);
+  CDL_BIND(CDLHOMINGPIGEON, cdlhomingpigeon);
+  CDL_BIND(CDLIDENTICAL3CROWS, cdlidentical3crows);
+  CDL_BIND(CDLINNECK, cdlinneck);
+  CDL_BIND(CDLINVERTEDHAMMER, cdlinvertedhammer);
+  CDL_BIND(CDLKICKING, cdlkicking);
+  CDL_BIND(CDLKICKINGBYLENGTH, cdlkickingbylength);
+  CDL_BIND(CDLLADDERBOTTOM, cdlladderbottom);
+  CDL_BIND(CDLLONGLEGGEDDOJI, cdllongleggeddoji);
+  CDL_BIND(CDLLONGLINE, cdllongline);
+  CDL_BIND(CDLMARUBOZU, cdlmarubozu);
+  CDL_BIND(CDLMATCHINGLOW, cdlmatchinglow);
+  CDL_BIND(CDLONNECK, cdlonneck);
+  CDL_BIND(CDLPIERCING, cdlpiercing);
+  CDL_BIND(CDLRICKSHAWMAN, cdlrickshawman);
+  CDL_BIND(CDLRISEFALL3METHODS, cdlrisefall3methods);
+  CDL_BIND(CDLSEPARATINGLINES, cdlseparatinglines);
+  CDL_BIND(CDLSHOOTINGSTAR, cdlshootingstar);
+  CDL_BIND(CDLSHORTLINE, cdlshortline);
+  CDL_BIND(CDLSPINNINGTOP, cdlspinningtop);
+  CDL_BIND(CDLSTALLEDPATTERN, cdlstalledpattern);
+  CDL_BIND(CDLSTICKSANDWICH, cdlsticksandwich);
+  CDL_BIND(CDLTAKURI, cdltakuri);
+  CDL_BIND(CDLTASUKIGAP, cdltasukigap);
+  CDL_BIND(CDLTHRUSTING, cdlthrusting);
+  CDL_BIND(CDLTRISTAR, cdltristar);
+  CDL_BIND(CDLUNIQUE3RIVER, cdlunique3river);
+  CDL_BIND(CDLUPSIDEGAP2CROWS, cdlupsidegap2crows);
+  CDL_BIND(CDLXSIDEGAP3METHODS, cdlxsidegap3methods);
+#undef CDL_BIND
+
+#define CDL_BIND_PEN(NAME, FUNC, DEF)                                          \
+  m.def(#NAME, &FUNC, "inOpen"_a, "inHigh"_a, "inLow"_a, "inClose"_a,          \
+        "penetration"_a = DEF)
+  CDL_BIND_PEN(CDLABANDONEDBABY, cdlabandonedbaby, 0.3);
+  CDL_BIND_PEN(CDLDARKCLOUDCOVER, cdldarkcloudcover, 0.5);
+  CDL_BIND_PEN(CDLEVENINGDOJISTAR, cdleveningdojistar, 0.3);
+  CDL_BIND_PEN(CDLEVENINGSTAR, cdleveningstar, 0.3);
+  CDL_BIND_PEN(CDLMATHOLD, cdlmathold, 0.5);
+  CDL_BIND_PEN(CDLMORNINGDOJISTAR, cdlmorningdojistar, 0.3);
+  CDL_BIND_PEN(CDLMORNINGSTAR, cdlmorningstar, 0.3);
+#undef CDL_BIND_PEN
+}

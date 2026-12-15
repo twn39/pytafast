@@ -988,3 +988,44 @@ class TestPublicAPI:
         exposed = set(pytafast.__all__)
         leaking = internal & exposed
         assert not leaking, f"Internal names leaked into __all__: {leaking}"
+
+    def test_all_has_no_duplicates_and_matches_aio(self):
+        assert len(pytafast.__all__) == len(set(pytafast.__all__))
+        non_async = {"MAType", "TALibError", "aio", "Chart"}
+        for name in pytafast.__all__:
+            if name not in non_async:
+                assert hasattr(pytafast.aio, name), f"Missing async wrapper: {name}"
+
+    def test_lazy_import_skips_plotly_and_pandas(self):
+        import subprocess
+        import sys
+
+        code = (
+            "import sys, numpy as np, pytafast; "
+            "assert 'plotly' not in sys.modules; "
+            "assert 'pandas' not in sys.modules; "
+            "out = pytafast.SMA(np.linspace(1.0, 20.0, 40), 5); "
+            "assert isinstance(out, np.ndarray); "
+            "assert 'pandas' not in sys.modules; "
+            "assert 'Chart' in dir(pytafast)"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True
+        )
+        assert proc.returncode == 0, proc.stderr
+
+    def test_cmf_preserves_pandas_series(self):
+        import pandas as pd
+
+        idx = pd.date_range("2025-01-01", periods=40)
+        arr = np.linspace(100.0, 120.0, 40)
+        res = pytafast.CMF(
+            pd.Series(arr + 1.0, index=idx),
+            pd.Series(arr - 1.0, index=idx),
+            pd.Series(arr, index=idx),
+            pd.Series(np.full(40, 1000.0), index=idx),
+            timeperiod=10,
+        )
+        assert isinstance(res, pd.Series)
+        assert res.name == "CMF"
+        assert res.index.equals(idx)

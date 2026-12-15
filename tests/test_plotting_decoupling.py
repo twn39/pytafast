@@ -115,3 +115,22 @@ def test_nonexistent_indicator_raises_attribute_error(sample_data):
     chart = Chart(sample_data)
     with pytest.raises(AttributeError):
         chart.add_nonexistent_indicator_12345()
+
+
+def test_evwma_clv_and_volatility_plotters(sample_data):
+    import pytafast
+
+    chart = Chart(sample_data)
+    chart.add_evwma(n=20).add_clv().add_volatility(n=10)
+
+    fig = chart.render()
+    assert fig is not None
+    assert any(t.name and "EVWMA" in t.name for t in fig.data)
+
+    clv_trace = next(t for t in fig.data if t.name == "CLV")
+    expected_clv = pytafast.CLV(chart.H, chart.L, chart.C)
+    np.testing.assert_allclose(clv_trace.y, expected_clv, equal_nan=True)
+
+    vol_trace = next(t for t in fig.data if t.name == "ChaikinVol(10)")
+    expected_chv = pytafast.CHV(chart.H, chart.L, 10)
+    np.testing.assert_allclose(vol_trace.y, expected_chv, equal_nan=True)

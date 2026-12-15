@@ -1,5 +1,6 @@
 // Statistic Functions: BETA, CORREL, LINEARREG, LINEARREG_ANGLE,
 // LINEARREG_INTERCEPT, LINEARREG_SLOPE, TSF, VAR, AVGDEV
+#include "bindings.h"
 #include "common.h"
 
 // ---------------------------------------------------------
@@ -249,4 +250,25 @@ nb::tuple minmaxindex(DoubleArrayIN inReal, int optInTimePeriod = 30) {
   using IntArrayOUT = nb::ndarray<int, nb::numpy, nb::ndim<1>>;
   return nb::make_tuple(IntArrayOUT(outMinIdx.get(), {size}, ownerMin),
                         IntArrayOUT(outMaxIdx.get(), {size}, ownerMax));
+}
+
+void bind_statistic(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("BETA", &beta, "inReal0"_a, "inReal1"_a, "optInTimePeriod"_a = 5);
+  m.def("CORREL", &correl, "inReal0"_a, "inReal1"_a, "optInTimePeriod"_a = 30);
+  m.def("LINEARREG", &linearreg, "inReal"_a, "optInTimePeriod"_a = 14);
+  m.def("LINEARREG_ANGLE", &linearreg_angle, "inReal"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("LINEARREG_INTERCEPT", &linearreg_intercept, "inReal"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("LINEARREG_SLOPE", &linearreg_slope, "inReal"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("TSF", &tsf, "inReal"_a, "optInTimePeriod"_a = 14);
+  m.def("VAR", &var, "inReal"_a, "optInTimePeriod"_a = 5, "optInNbDev"_a = 1.0);
+  m.def("AVGDEV", &avgdev, "inReal"_a, "optInTimePeriod"_a = 14);
+  m.def("MAX", &ta_max, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("MIN", &ta_min, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("SUM", &ta_sum, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("MINMAX", &minmax, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("MINMAXINDEX", &minmaxindex, "inReal"_a, "optInTimePeriod"_a = 30);
 }

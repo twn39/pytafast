@@ -30,12 +30,15 @@ class BasePlotter:
             else:
                 inputs = [chart.H, chart.L, chart.C]
         elif "inHigh" in params and "inLow" in params:
-            inputs = [chart.H, chart.L]
+            if "inVolume" in params:
+                inputs = [chart.H, chart.L, chart.V]
+            else:
+                inputs = [chart.H, chart.L]
+        elif "inReal" in params and "inVolume" in params:
+            inputs = [chart.C, chart.V]
         elif "inReal" in params:
             inputs = [chart.C]
         elif "inReal0" in params and "inReal1" in params:
-            inputs = [chart.C, chart.V]
-        elif "inReal" in params and "inVolume" in params:
             inputs = [chart.C, chart.V]
         else:
             inputs = [chart.C]
@@ -532,10 +535,9 @@ class CLVPlotter(BasePlotter):
     """Draws Close Location Value (CLV) line."""
 
     def plot(self, chart):
-        denom = chart.H - chart.L
-        v = np.where(
-            denom != 0, ((chart.C - chart.L) - (chart.H - chart.C)) / denom, 0.0
-        )
+        import pytafast
+
+        v = pytafast.CLV(chart.H, chart.L, chart.C)
 
         height = self.kwargs.get("height", 0.15)
         trace = go.Scatter(x=chart.dt, y=v, name="CLV")
@@ -549,14 +551,10 @@ class VolatilityPlotter(BasePlotter):
         import pytafast
 
         n = self.kwargs.get("n", 10)
-        hl = chart.H - chart.L
-        ema_hl = pytafast.EMA(hl, n)
-        v = np.full_like(ema_hl, np.nan)
-        if len(ema_hl) > n:
-            v[n:] = (ema_hl[n:] / ema_hl[:-n]) - 1.0
+        v = pytafast.CHV(chart.H, chart.L, n)
 
         height = self.kwargs.get("height", 0.2)
-        trace = go.Scatter(x=chart.dt, y=v * 100, name=f"ChaikinVol({n})")
+        trace = go.Scatter(x=chart.dt, y=v, name=f"ChaikinVol({n})")
         chart._add_subplot([trace], "Chaikin Vol %", height)
 
 

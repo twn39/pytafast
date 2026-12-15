@@ -1,5 +1,6 @@
 // Cycle Indicators: HT_DCPERIOD, HT_DCPHASE, HT_PHASOR, HT_SINE,
 // HT_TRENDLINE, HT_TRENDMODE
+#include "bindings.h"
 #include "common.h"
 
 // ---------------------------------------------------------
@@ -104,4 +105,14 @@ nb::ndarray<int, nb::numpy, nb::ndim<1>> ht_trendmode(DoubleArrayIN inReal) {
   }
   check_ta_retcode(retCode, "TA_HT_TRENDMODE");
   return IntArrayOUT(outData.get(), {size}, owner);
+}
+
+void bind_cycle(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("HT_DCPERIOD", &ht_dcperiod, "inReal"_a);
+  m.def("HT_DCPHASE", &ht_dcphase, "inReal"_a);
+  m.def("HT_PHASOR", &ht_phasor, "inReal"_a);
+  m.def("HT_SINE", &ht_sine, "inReal"_a);
+  m.def("HT_TRENDLINE", &ht_trendline, "inReal"_a);
+  m.def("HT_TRENDMODE", &ht_trendmode, "inReal"_a);
 }

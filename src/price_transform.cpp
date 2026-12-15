@@ -1,4 +1,5 @@
 // Price Transform: AVGPRICE, MEDPRICE, TYPPRICE, WCLPRICE, MIDPRICE
+#include "bindings.h"
 #include "common.h"
 
 // ---------------------------------------------------------
@@ -92,4 +93,13 @@ DoubleArrayOUT midprice(DoubleArrayIN inHigh, DoubleArrayIN inLow,
                            inHigh.data(), inLow.data(), optInTimePeriod,
                            outBegIdx, outNBElement, outData);
       });
+}
+
+void bind_price_transform(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("AVGPRICE", &avgprice, "inOpen"_a, "inHigh"_a, "inLow"_a, "inClose"_a);
+  m.def("MEDPRICE", &medprice, "inHigh"_a, "inLow"_a);
+  m.def("TYPPRICE", &typprice, "inHigh"_a, "inLow"_a, "inClose"_a);
+  m.def("WCLPRICE", &wclprice, "inHigh"_a, "inLow"_a, "inClose"_a);
+  m.def("MIDPRICE", &midprice, "inHigh"_a, "inLow"_a, "optInTimePeriod"_a = 14);
 }

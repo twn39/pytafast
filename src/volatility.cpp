@@ -1,4 +1,5 @@
 // Volatility: ATR, NATR, TRANGE, STDDEV
+#include "bindings.h"
 #include "common.h"
 
 // ---------------------------------------------------------
@@ -73,4 +74,15 @@ DoubleArrayOUT stddev(DoubleArrayIN inReal, int optInTimePeriod = 5,
                          inReal.data(), optInTimePeriod, optInNbDev, outBegIdx,
                          outNBElement, outData);
       });
+}
+
+void bind_volatility(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("ATR", &atr, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("NATR", &natr, "inHigh"_a, "inLow"_a, "inClose"_a,
+        "optInTimePeriod"_a = 14);
+  m.def("TRANGE", &trange, "inHigh"_a, "inLow"_a, "inClose"_a);
+  m.def("STDDEV", &stddev, "inReal"_a, "optInTimePeriod"_a = 5,
+        "optInNbDev"_a = 1.0);
 }

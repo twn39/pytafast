@@ -1,3 +1,4 @@
+#include "bindings.h"
 #include "common.h"
 #include <algorithm>
 #include <cmath>
@@ -448,4 +449,30 @@ DoubleArrayOUT zlema(DoubleArrayIN inReal, int optInTimePeriod = 30) {
     }
   }
   return DoubleArrayOUT(out.data(), {size}, std::move(owner));
+}
+
+void bind_overlap(nb::module_ &m) {
+  using namespace nb::literals;
+  m.def("SMA", &sma, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("EMA", &ema, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("BBANDS", &bbands, "inReal"_a, "optInTimePeriod"_a = 20,
+        "optInNbDevUp"_a = 2.0, "optInNbDevDn"_a = 2.0, "optInMAType"_a = 0);
+  m.def("DEMA", &dema, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("KAMA", &kama, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("MA", &ma, "inReal"_a, "optInTimePeriod"_a = 30, "optInMAType"_a = 0);
+  m.def("T3", &t3, "inReal"_a, "optInTimePeriod"_a = 5, "optInVFactor"_a = 0.7);
+  m.def("MAMA", &mama, "inReal"_a, "optInFastLimit"_a = 0.5,
+        "optInSlowLimit"_a = 0.05);
+  m.def("TEMA", &tema, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("TRIMA", &trima, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("WMA", &wma, "inReal"_a, "optInTimePeriod"_a = 30);
+  m.def("SAR", &sar, "inHigh"_a, "inLow"_a, "optInAcceleration"_a = 0.02,
+        "optInMaximum"_a = 0.2);
+  m.def("MIDPOINT", &midpoint, "inReal"_a, "optInTimePeriod"_a = 14);
+  m.def("ZIGZAG", &zigzag, "inHigh"_a, "inLow"_a, "change"_a = 10.0,
+        "percent"_a = true);
+  m.def("ALMA", &alma, "inReal"_a, "optInTimePeriod"_a = 9,
+        "optInOffset"_a = 0.85, "optInSigma"_a = 6.0);
+  m.def("EVWMA", &evwma, "inReal"_a, "inVolume"_a, "optInTimePeriod"_a = 30);
+  m.def("ZLEMA", &zlema, "inReal"_a, "optInTimePeriod"_a = 30);
 }

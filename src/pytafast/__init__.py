@@ -3,78 +3,16 @@ import atexit
 import functools as _functools
 import sys as _sys
 import types as _types
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 from typing import Any as _Any
 
 import numpy as np
 
-# We import the compiled extension module
 from . import pytafast_ext
-from .plotting import Chart as Chart
-from .pytafast_ext import (
-    MAType,
-    TALibError,
-    CDL2CROWS,
-    CDL3BLACKCROWS,
-    CDL3INSIDE,
-    CDL3LINESTRIKE,
-    CDL3OUTSIDE,
-    CDL3STARSINSOUTH,
-    CDL3WHITESOLDIERS,
-    CDLABANDONEDBABY,
-    CDLADVANCEBLOCK,
-    CDLBELTHOLD,
-    CDLBREAKAWAY,
-    CDLCLOSINGMARUBOZU,
-    CDLCONCEALBABYSWALL,
-    CDLCOUNTERATTACK,
-    CDLDARKCLOUDCOVER,
-    CDLDOJI,
-    CDLDOJISTAR,
-    CDLDRAGONFLYDOJI,
-    CDLENGULFING,
-    CDLEVENINGDOJISTAR,
-    CDLEVENINGSTAR,
-    CDLGAPSIDESIDEWHITE,
-    CDLGRAVESTONEDOJI,
-    CDLHAMMER,
-    CDLHANGINGMAN,
-    CDLHARAMI,
-    CDLHARAMICROSS,
-    CDLHIGHWAVE,
-    CDLHIKKAKE,
-    CDLHIKKAKEMOD,
-    CDLHOMINGPIGEON,
-    CDLIDENTICAL3CROWS,
-    CDLINNECK,
-    CDLINVERTEDHAMMER,
-    CDLKICKING,
-    CDLKICKINGBYLENGTH,
-    CDLLADDERBOTTOM,
-    CDLLONGLEGGEDDOJI,
-    CDLLONGLINE,
-    CDLMARUBOZU,
-    CDLMATCHINGLOW,
-    CDLMATHOLD,
-    CDLMORNINGDOJISTAR,
-    CDLMORNINGSTAR,
-    CDLONNECK,
-    CDLPIERCING,
-    CDLRICKSHAWMAN,
-    CDLRISEFALL3METHODS,
-    CDLSEPARATINGLINES,
-    CDLSHOOTINGSTAR,
-    CDLSHORTLINE,
-    CDLSPINNINGTOP,
-    CDLSTALLEDPATTERN,
-    CDLSTICKSANDWICH,
-    CDLTAKURI,
-    CDLTASUKIGAP,
-    CDLTHRUSTING,
-    CDLTRISTAR,
-    CDLUNIQUE3RIVER,
-    CDLUPSIDEGAP2CROWS,
-    CDLXSIDEGAP3METHODS,
-)
+from .pytafast_ext import MAType, TALibError
+
+if _TYPE_CHECKING:
+    from .plotting import Chart as Chart
 
 __version__ = "0.5.3"
 
@@ -195,11 +133,9 @@ __all__ = [
     "DonchianChannel",
     "GMMA",
     "keltnerChannels",
-    "CMF",
     "CLV",
     "CHV",
     "DPO",
-    "EMV",
     "VHF",
     "SNR",
     "SMI",
@@ -274,31 +210,24 @@ __all__ = [
     "TALibError",
 ]
 
-# --- Module-level pandas detection (optimization #1) ---
-pd: _Any
-try:
-    import pandas as pd
-
-    _HAS_PANDAS = True
-except ImportError:
-    pd = None
-    _HAS_PANDAS = False
+# Zero-import pandas detection: avoids importing pandas unless caller already loaded it
+pd: _Any = None
 
 
-# Fix #9: Select implementation at import time — avoids per-call _HAS_PANDAS branch
-if _HAS_PANDAS:
-
-    def _is_pandas_series(obj):
-        return isinstance(obj, pd.Series)
-else:
-
-    def _is_pandas_series(obj):
+def _is_pandas_series(obj) -> bool:
+    if type(obj) is np.ndarray:
         return False
+    global pd
+    if pd is None:
+        pd = _sys.modules.get("pandas")
+        if pd is None:
+            return False
+    return isinstance(obj, pd.Series)
 
 
 def _ensure_array(x):
     """Fast-path: skip np.ascontiguousarray when already float64 C-contiguous."""
-    if _HAS_PANDAS and isinstance(x, pd.Series):
+    if type(x) is not np.ndarray and _is_pandas_series(x):
         x = x.to_numpy()
 
     if isinstance(x, np.ndarray) and x.dtype == np.float64 and x.flags["C_CONTIGUOUS"]:
@@ -1256,18 +1185,17 @@ def keltnerChannels(inHigh, inLow, inClose, timeperiod=20, atr_mult=2.0):
 
 def CMF(inHigh, inLow, inClose, inVolume, timeperiod=20):
     """Chaikin Money Flow."""
+    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
     c = _ensure_array(inClose)
     v = _ensure_array(inVolume)
-    # CLV = [(close - low) - (high - close)] / (high - low)
-    # Simplified: (2*close - low - high) / (high - low)
-    num = 2 * c - low_val - h
-    den = h - low_val
-    # Avoid div by zero
-    clv = np.where(den != 0, num / den, 0.0)
+    clv = CLV(h, low_val, c)
     vol_clv = clv * v
-    return SUM(vol_clv, timeperiod) / SUM(v, timeperiod)
+    out = SUM(vol_clv, timeperiod) / SUM(v, timeperiod)
+    if is_series:
+        return pd.Series(out, index=inClose.index, name="CMF")
+    return out
 
 
 def CLV(inHigh, inLow, inClose):
@@ -1458,140 +1386,27 @@ Usage:
     result = await pytafast.aio.SMA(close, timeperiod=20)
 """
 
-# Auto-generate async versions of all public indicator functions
-_ALL_FUNCTIONS = [
-    # Overlap
-    "SMA",
-    "EMA",
-    "DEMA",
-    "KAMA",
-    "MA",
-    "T3",
-    "MAMA",
-    "TEMA",
-    "TRIMA",
-    "WMA",
-    "BBANDS",
-    "SAR",
-    "MIDPOINT",
-    "MIDPRICE",
-    # Momentum
-    "RSI",
-    "MACD",
-    "MACDEXT",
-    "MACDFIX",
-    "MOM",
-    "ROC",
-    "ROCP",
-    "ROCR",
-    "ROCR100",
-    "CMO",
-    "APO",
-    "PPO",
-    "TRIX",
-    "ADX",
-    "ADXR",
-    "CCI",
-    "DX",
-    "MINUS_DI",
-    "MINUS_DM",
-    "PLUS_DI",
-    "PLUS_DM",
-    "WILLR",
-    "MFI",
-    "STOCH",
-    "STOCHF",
-    "STOCHRSI",
-    "AROON",
-    "AROONOSC",
-    "ULTOSC",
-    "BOP",
-    # Volatility
-    "ATR",
-    "NATR",
-    "TRANGE",
-    "STDDEV",
-    # Volume
-    "OBV",
-    "AD",
-    "ADOSC",
-    # Price Transform
-    "AVGPRICE",
-    "MEDPRICE",
-    "TYPPRICE",
-    "WCLPRICE",
-    # Statistics
-    "BETA",
-    "CORREL",
-    "LINEARREG",
-    "LINEARREG_ANGLE",
-    "LINEARREG_INTERCEPT",
-    "LINEARREG_SLOPE",
-    "TSF",
-    "VAR",
-    "AVGDEV",
-    "MAX",
-    "MIN",
-    "SUM",
-    "MINMAX",
-    "MINMAXINDEX",
-    # Math Operators
-    "ADD",
-    "SUB",
-    "MULT",
-    "DIV",
-    # Math Transforms
-    "ACOS",
-    "ASIN",
-    "ATAN",
-    "CEIL",
-    "COS",
-    "COSH",
-    "EXP",
-    "FLOOR",
-    "LN",
-    "LOG10",
-    "SIN",
-    "SINH",
-    "SQRT",
-    "TAN",
-    "TANH",
-    # Cycle
-    "HT_DCPERIOD",
-    "HT_DCPHASE",
-    "HT_PHASOR",
-    "HT_SINE",
-    "HT_TRENDLINE",
-    "HT_TRENDMODE",
-    # Custom / R-consistent
-    "ZIGZAG",
-    "ALMA",
-    "EVWMA",
-    "ZLEMA",
-    "HMA",
-    "KST",
-    "DonchianChannel",
-    "GMMA",
-    "keltnerChannels",
-    "CMF",
-    "CLV",
-    "CHV",
-    "DPO",
-    "EMV",
-    "VHF",
-    "SNR",
-    "SMI",
-]
-
-for _fn_name in _ALL_FUNCTIONS:
-    setattr(aio, _fn_name, _make_async(globals()[_fn_name]))
-
-# Candlestick patterns
-for _fn_name in _CDL_STANDARD + list(_CDL_PENETRATION.keys()):
-    setattr(aio, _fn_name, _make_async(globals()[_fn_name]))
+# Auto-generate async versions of all public indicator functions from __all__
+_NON_ASYNC_EXPORTS = frozenset({"MAType", "TALibError", "aio", "Chart"})
+for _fn_name in __all__:
+    if _fn_name not in _NON_ASYNC_EXPORTS:
+        setattr(aio, _fn_name, _make_async(globals()[_fn_name]))
 
 # Register as a proper submodule so `import pytafast.aio` also works
 _sys.modules["pytafast.aio"] = aio
+
+
+def __getattr__(name: str) -> _Any:
+    if name == "Chart":
+        from .plotting import Chart
+
+        globals()["Chart"] = Chart
+        return Chart
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
 
 
 # ===================================================================
