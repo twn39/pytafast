@@ -14,7 +14,7 @@ from .pytafast_ext import MAType, TALibError
 if _TYPE_CHECKING:
     from .plotting import Chart as Chart
 
-__version__ = "0.5.3"
+__version__ = "0.6.0"
 
 # Public API — controls what `from pytafast import *` exposes
 __all__ = [
