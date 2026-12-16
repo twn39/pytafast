@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18...3.30)
-project(pytafast VERSION 0.6.0)
+project(pytafast VERSION 0.6.1)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 

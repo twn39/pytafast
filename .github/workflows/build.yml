@@ -83,7 +83,7 @@ jobs:
           CIBW_TEST_REQUIRES: "pytest pytest-cov pandas numpy kaleido psutil"
           CIBW_TEST_COMMAND: "pytest {project}/tests --ignore={project}/tests/test_benchmark.py"
           # Support latest Python versions in 2026
-          CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-*"
+          CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-* cp315-*"
 
       - name: Upload Wheels as Artifacts
         uses: actions/upload-artifact@v7
