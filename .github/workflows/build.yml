@@ -52,7 +52,7 @@ jobs:
     strategy:
       matrix:
         # Using 2026 standard runners (Removing Intel macos-15)
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
       - uses: actions/checkout@v7
