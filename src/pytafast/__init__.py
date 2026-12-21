@@ -361,11 +361,15 @@ WMA = _make_single("WMA", 30)
 MIDPOINT = _make_single("MIDPOINT", 14)
 
 
+def _to_matype_int(matype) -> int:
+    return int(matype.value) if isinstance(matype, MAType) else int(matype)
+
+
 def MA(inReal, timeperiod=30, matype=0):
     """Moving Average (generic)."""
     is_series = _is_pandas_series(inReal)
     arr = _ensure_array(inReal)
-    out = pytafast_ext.MA(arr, timeperiod, matype)
+    out = pytafast_ext.MA(arr, timeperiod, _to_matype_int(matype))
     if is_series:
         return pd.Series(out, index=inReal.index, name="MA")
     return out
@@ -494,11 +498,11 @@ def MACDEXT(
     macd, signal, hist = pytafast_ext.MACDEXT(
         arr,
         fastperiod,
-        fastmatype,
+        _to_matype_int(fastmatype),
         slowperiod,
-        slowmatype,
+        _to_matype_int(slowmatype),
         signalperiod,
-        signalmatype,
+        _to_matype_int(signalmatype),
     )
     if is_series:
         idx = inReal.index
@@ -568,7 +572,7 @@ def STOCHF(inHigh, inLow, inClose, fastk_period=5, fastd_period=3, fastd_matype=
     low_val = _ensure_array(inLow)
     c = _ensure_array(inClose)
     fastk, fastd = pytafast_ext.STOCHF(
-        h, low_val, c, fastk_period, fastd_period, fastd_matype
+        h, low_val, c, fastk_period, fastd_period, _to_matype_int(fastd_matype)
     )
     if is_series:
         idx = inClose.index
@@ -584,7 +588,7 @@ def STOCHRSI(inReal, timeperiod=14, fastk_period=5, fastd_period=3, fastd_matype
     is_series = _is_pandas_series(inReal)
     arr = _ensure_array(inReal)
     fastk, fastd = pytafast_ext.STOCHRSI(
-        arr, timeperiod, fastk_period, fastd_period, fastd_matype
+        arr, timeperiod, fastk_period, fastd_period, _to_matype_int(fastd_matype)
     )
     if is_series:
         idx = inReal.index
@@ -1264,19 +1268,17 @@ def EMV(inHigh, inLow, inVolume, timeperiod=9, vol_divisor=10000.0):
     box_ratio = np.where(hl_diff == 0, np.nan, (v / vol_divisor) / hl_diff)
     emv = np.where(np.isnan(box_ratio), np.nan, mid_move / box_ratio)
 
+    ma_emv = np.full_like(emv, np.nan)
+    valid_mask = ~np.isnan(emv)
+    if valid_mask.sum() >= timeperiod:
+        ma_emv[valid_mask] = SMA(emv[valid_mask], timeperiod)
+
     if is_s:
-        with np.errstate(invalid="ignore"):
-            ma_emv = SMA(emv, timeperiod)
         return (
             pd.Series(emv, index=inHigh.index, name="emv"),
             pd.Series(ma_emv, index=inHigh.index, name="maEMV"),
         )
-    else:
-        ma_emv = np.full_like(emv, np.nan)
-        valid_mask = ~np.isnan(emv)
-        if valid_mask.sum() >= timeperiod:
-            ma_emv[valid_mask] = SMA(emv[valid_mask], timeperiod)
-        return emv, ma_emv
+    return emv, ma_emv
 
 
 def VHF(inReal, timeperiod=28):
