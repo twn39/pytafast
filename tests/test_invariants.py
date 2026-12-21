@@ -151,7 +151,9 @@ class TestBoundsAndOrdering:
         assert len(cdl_names) == 61
         for name in cdl_names:
             out = getattr(pytafast, name)(o, h, low, c)
-            assert set(np.unique(out)).issubset(allowed_cdl), f"{name} produced {np.unique(out)}"
+            assert set(np.unique(out)).issubset(allowed_cdl), (
+                f"{name} produced {np.unique(out)}"
+            )
 
         tm = pytafast.HT_TRENDMODE(c)
         assert set(np.unique(tm[~np.isnan(tm)])).issubset({0, 1})
@@ -307,7 +309,9 @@ class TestAffineAndScaleInvariants:
             pytafast.keltnerChannels(x, x, x, 10),
         ]:
             for band in channel:
-                np.testing.assert_allclose(band[~np.isnan(band)], c_val, rtol=1e-7, atol=1e-7)
+                np.testing.assert_allclose(
+                    band[~np.isnan(band)], c_val, rtol=1e-7, atol=1e-7
+                )
 
     def test_translation_equivariance(self, ohlcv):
         o, h, low, c, v = ohlcv
@@ -444,7 +448,10 @@ class TestAffineAndScaleInvariants:
             (pytafast.HT_TRENDLINE(c_a), pytafast.HT_TRENDLINE(c)),
             (pytafast.LINEARREG(c_a, 14), pytafast.LINEARREG(c, 14)),
             (pytafast.LINEARREG_SLOPE(c_a, 14), pytafast.LINEARREG_SLOPE(c, 14)),
-            (pytafast.LINEARREG_INTERCEPT(c_a, 14), pytafast.LINEARREG_INTERCEPT(c, 14)),
+            (
+                pytafast.LINEARREG_INTERCEPT(c_a, 14),
+                pytafast.LINEARREG_INTERCEPT(c, 14),
+            ),
             (pytafast.TSF(c_a, 14), pytafast.TSF(c, 14)),
             (pytafast.ATR(h_a, l_a, c_a, 14), pytafast.ATR(h, low, c, 14)),
             (pytafast.TRANGE(h_a, l_a, c_a), pytafast.TRANGE(h, low, c)),
@@ -469,7 +476,10 @@ class TestAffineAndScaleInvariants:
 
         # Variance scales quadratically.
         _assert_allclose_valid(
-            pytafast.VAR(c_a, 14), (alpha**2) * pytafast.VAR(c, 14), rtol=1e-6, atol=1e-6
+            pytafast.VAR(c_a, 14),
+            (alpha**2) * pytafast.VAR(c, 14),
+            rtol=1e-6,
+            atol=1e-6,
         )
 
         # Volume-linear indicators scale linearly with volume.
@@ -483,7 +493,13 @@ class TestAffineAndScaleInvariants:
     def test_scale_invariance(self, ohlcv):
         o, h, low, c, v = ohlcv
         alpha = 7.25
-        o_a, h_a, l_a, c_a, v_a = alpha * o, alpha * h, alpha * low, alpha * c, alpha * v
+        o_a, h_a, l_a, c_a, v_a = (
+            alpha * o,
+            alpha * h,
+            alpha * low,
+            alpha * c,
+            alpha * v,
+        )
 
         price_scale_invariant = [
             (pytafast.RSI(c_a, 14), pytafast.RSI(c, 14)),
@@ -558,19 +574,27 @@ class TestAlgebraicIdentities:
         _assert_allclose_valid(pytafast.WCLPRICE(h, low, c), (h + low + 2.0 * c) / 4.0)
 
         # BBANDS vs SMA and STDDEV.
-        up, mid, lo = pytafast.BBANDS(c, timeperiod=20, nbdevup=2.5, nbdevdn=1.5, matype=MAType.SMA)
+        up, mid, lo = pytafast.BBANDS(
+            c, timeperiod=20, nbdevup=2.5, nbdevdn=1.5, matype=MAType.SMA
+        )
         std = pytafast.STDDEV(c, 20)
         _assert_allclose_valid(mid, pytafast.SMA(c, 20))
         _assert_allclose_valid(up - mid, 2.5 * std)
         _assert_allclose_valid(mid - lo, 1.5 * std)
 
         # Keltner channels vs EMA(TYPPRICE) and ATR.
-        kc_u, kc_m, kc_l = pytafast.keltnerChannels(h, low, c, timeperiod=20, atr_mult=1.75)
+        kc_u, kc_m, kc_l = pytafast.keltnerChannels(
+            h, low, c, timeperiod=20, atr_mult=1.75
+        )
         atr = pytafast.ATR(h, low, c, 20)
         _assert_allclose_valid(kc_m, pytafast.EMA(pytafast.TYPPRICE(h, low, c), 20))
         m = _valid(kc_u, kc_m, kc_l, atr)
-        np.testing.assert_allclose((kc_u - kc_m)[m], 1.75 * atr[m], rtol=1e-7, atol=1e-7)
-        np.testing.assert_allclose((kc_m - kc_l)[m], 1.75 * atr[m], rtol=1e-7, atol=1e-7)
+        np.testing.assert_allclose(
+            (kc_u - kc_m)[m], 1.75 * atr[m], rtol=1e-7, atol=1e-7
+        )
+        np.testing.assert_allclose(
+            (kc_m - kc_l)[m], 1.75 * atr[m], rtol=1e-7, atol=1e-7
+        )
 
         # Linear regression identities.
         lr = pytafast.LINEARREG(c, n)
@@ -608,7 +632,9 @@ class TestAlgebraicIdentities:
         # APO / PPO with SMA.
         sma12 = pytafast.SMA(c, 12)
         sma26 = pytafast.SMA(c, 26)
-        _assert_allclose_valid(pytafast.APO(c, 12, 26, matype=MAType.SMA), sma12 - sma26)
+        _assert_allclose_valid(
+            pytafast.APO(c, 12, 26, matype=MAType.SMA), sma12 - sma26
+        )
         _assert_allclose_valid(
             pytafast.PPO(c, 12, 26, matype=MAType.SMA), 100.0 * (sma12 - sma26) / sma26
         )
@@ -659,7 +685,9 @@ class TestAlgebraicIdentities:
         ]
         for matype, fn in ma_dispatch:
             _assert_allclose_valid(pytafast.MA(c, 10, matype=matype), fn(c, 10))
-            _assert_allclose_valid(pytafast.MA(c, 10, matype=int(matype.value)), fn(c, 10))
+            _assert_allclose_valid(
+                pytafast.MA(c, 10, matype=int(matype.value)), fn(c, 10)
+            )
 
         # MAType enum and integer value must agree across all matype-taking functions.
         for a_i, b_i in zip(
@@ -705,8 +733,12 @@ class TestAlgebraicIdentities:
         pos = rng.uniform(0.1, 10.0, 100)
         unit = rng.uniform(-0.95, 0.95, 100)
 
-        _assert_allclose_valid(pytafast.SUB(pytafast.ADD(a, b), b), a, rtol=1e-12, atol=1e-12)
-        _assert_allclose_valid(pytafast.DIV(pytafast.MULT(a, b), b), a, rtol=1e-12, atol=1e-12)
+        _assert_allclose_valid(
+            pytafast.SUB(pytafast.ADD(a, b), b), a, rtol=1e-12, atol=1e-12
+        )
+        _assert_allclose_valid(
+            pytafast.DIV(pytafast.MULT(a, b), b), a, rtol=1e-12, atol=1e-12
+        )
 
         _assert_allclose_valid(
             pytafast.ADD(pytafast.SIN(a) ** 2, pytafast.COS(a) ** 2), np.ones_like(a)
@@ -721,7 +753,9 @@ class TestAlgebraicIdentities:
         _assert_allclose_valid(pytafast.SIN(pytafast.ASIN(unit)), unit)
         _assert_allclose_valid(pytafast.COS(pytafast.ACOS(unit)), unit)
         _assert_allclose_valid(pytafast.TAN(pytafast.ATAN(a)), a)
-        _assert_allclose_valid(pytafast.TANH(a), pytafast.DIV(pytafast.SINH(a), pytafast.COSH(a)))
+        _assert_allclose_valid(
+            pytafast.TANH(a), pytafast.DIV(pytafast.SINH(a), pytafast.COSH(a))
+        )
 
         fl = pytafast.FLOOR(a)
         ce = pytafast.CEIL(a)
@@ -753,10 +787,16 @@ class TestCausalityAndClosedForm:
             ("EVWMA", lambda o, h, l, c, v: pytafast.EVWMA(c, v, 14)),
             ("ZLEMA", lambda o, h, l, c, v: pytafast.ZLEMA(c, 14)),
             ("HMA", lambda o, h, l, c, v: pytafast.HMA(c, 16)),
-            ("DonchianChannel", lambda o, h, l, c, v: pytafast.DonchianChannel(h, l, 10)),
+            (
+                "DonchianChannel",
+                lambda o, h, l, c, v: pytafast.DonchianChannel(h, l, 10),
+            ),
             ("GMMA", lambda o, h, l, c, v: pytafast.GMMA(c)),
             ("KST", lambda o, h, l, c, v: pytafast.KST(c)),
-            ("keltnerChannels", lambda o, h, l, c, v: pytafast.keltnerChannels(h, l, c, 14)),
+            (
+                "keltnerChannels",
+                lambda o, h, l, c, v: pytafast.keltnerChannels(h, l, c, 14),
+            ),
             ("CMF", lambda o, h, l, c, v: pytafast.CMF(h, l, c, v, 14)),
             ("CLV", lambda o, h, l, c, v: pytafast.CLV(h, l, c)),
             ("CHV", lambda o, h, l, c, v: pytafast.CHV(h, l, 10)),
@@ -844,13 +884,17 @@ class TestCausalityAndClosedForm:
 
         # VHF on linear ramp: (hmax - lmin) / sum(|diff|) == (p - 1) / p.
         vhf = pytafast.VHF(x, p)
-        np.testing.assert_allclose(vhf[~np.isnan(vhf)], (p - 1) / p, rtol=1e-10, atol=1e-10)
+        np.testing.assert_allclose(
+            vhf[~np.isnan(vhf)], (p - 1) / p, rtol=1e-10, atol=1e-10
+        )
 
         # DPO on linear ramp: x[t] - SMA[t + shift] == a * ((p - 1)/2 - shift).
         dpo = pytafast.DPO(x, p)
         shift = p // 2 + 1
         expected_dpo = a * ((p - 1) / 2.0 - shift)
-        np.testing.assert_allclose(dpo[~np.isnan(dpo)], expected_dpo, rtol=1e-10, atol=1e-10)
+        np.testing.assert_allclose(
+            dpo[~np.isnan(dpo)], expected_dpo, rtol=1e-10, atol=1e-10
+        )
 
 
 # ===========================================================================
@@ -874,10 +918,16 @@ class TestWrapperInvariants:
             ("EVWMA", lambda o, h, l, c, v: pytafast.EVWMA(c, v, 14)),
             ("ZLEMA", lambda o, h, l, c, v: pytafast.ZLEMA(c, 14)),
             ("HMA", lambda o, h, l, c, v: pytafast.HMA(c, 16)),
-            ("DonchianChannel", lambda o, h, l, c, v: pytafast.DonchianChannel(h, l, 10)),
+            (
+                "DonchianChannel",
+                lambda o, h, l, c, v: pytafast.DonchianChannel(h, l, 10),
+            ),
             ("GMMA", lambda o, h, l, c, v: pytafast.GMMA(c)),
             ("KST", lambda o, h, l, c, v: pytafast.KST(c)),
-            ("keltnerChannels", lambda o, h, l, c, v: pytafast.keltnerChannels(h, l, c, 14)),
+            (
+                "keltnerChannels",
+                lambda o, h, l, c, v: pytafast.keltnerChannels(h, l, c, 14),
+            ),
             ("CMF", lambda o, h, l, c, v: pytafast.CMF(h, l, c, v, 14)),
             ("CLV", lambda o, h, l, c, v: pytafast.CLV(h, l, c)),
             ("CHV", lambda o, h, l, c, v: pytafast.CHV(h, l, 10)),

@@ -311,7 +311,9 @@ def test_ichimoku_business_day_future_dates_and_patterns_aggregation():
     assert not (future_dts.day_of_week >= 5).any()
 
     fig_pat = Chart(df).add_patterns().set_theme("dark").render()
-    pat_traces = [t for t in fig_pat.data if t.name in ("Bullish Patterns", "Bearish Patterns")]
+    pat_traces = [
+        t for t in fig_pat.data if t.name in ("Bullish Patterns", "Bearish Patterns")
+    ]
     assert len(pat_traces) <= 2
     for t in pat_traces:
         if t.name == "Bullish Patterns":
@@ -362,14 +364,18 @@ def test_add_indicator_string_resolves_registry_and_custom(sample_data):
 
     for name in ("keltner", "donchian", "ICHIMOKU", "TDI", "PATTERNS", "ENVELOPE"):
         fig = Chart(sample_data).add_indicator(name).render()
-        assert len(fig.data) > 1, f"add_indicator({name!r}) produced no indicator traces"
+        assert len(fig.data) > 1, (
+            f"add_indicator({name!r}) produced no indicator traces"
+        )
 
     def custom_mid(inHigh, inLow):
         return (inHigh + inLow) / 2.0
 
     register_custom_indicator("CUSTOM_STR_IND", LinePlotter, custom_mid, color="teal")
     fig_custom = Chart(sample_data).add_indicator("CUSTOM_STR_IND").render()
-    assert any(t.line.color == "teal" for t in fig_custom.data if isinstance(t, go.Scatter))
+    assert any(
+        t.line.color == "teal" for t in fig_custom.data if isinstance(t, go.Scatter)
+    )
 
     with pytest.raises(AttributeError):
         Chart(sample_data).add_indicator("NONEXISTENT_INDICATOR_999")
@@ -377,7 +383,10 @@ def test_add_indicator_string_resolves_registry_and_custom(sample_data):
 
 def test_add_points_and_text_accept_tuple_and_index(sample_data):
     dates_tuple = (sample_data["Date"].iloc[5], sample_data["Date"].iloc[10])
-    prices_tuple = (float(sample_data["Close"].iloc[5]), float(sample_data["Close"].iloc[10]))
+    prices_tuple = (
+        float(sample_data["Close"].iloc[5]),
+        float(sample_data["Close"].iloc[10]),
+    )
     idx_dates = pd.DatetimeIndex(dates_tuple)
 
     chart = (
@@ -412,7 +421,3 @@ def test_flat_zero_volume_emv_cmf_no_runtime_warning():
         warnings.simplefilter("error", RuntimeWarning)
         fig = Chart(df_flat).add_bbands().add_emv().add_cmf().add_last().render()
     assert fig.layout.legend.traceorder == "normal"
-
-
-
-

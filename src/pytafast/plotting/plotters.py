@@ -411,19 +411,18 @@ class IchimokuPlotter(BasePlotter):
         ssb = (b_high + b_low) / 2.0
 
         dt_shifted = pd.to_datetime(chart.dt).reset_index(drop=True)
-        delta = dt_shifted.diff().median() if len(dt_shifted) > 1 else pd.Timedelta(days=1)
+        delta = (
+            dt_shifted.diff().median() if len(dt_shifted) > 1 else pd.Timedelta(days=1)
+        )
         if pd.isna(delta) or delta <= pd.Timedelta(0):
             delta = pd.Timedelta(days=1)
 
         last_dt = dt_shifted.iloc[-1]
         is_weekday_daily = (
-            delta == pd.Timedelta(days=1)
-            and not (dt_shifted.dt.day_of_week >= 5).any()
+            delta == pd.Timedelta(days=1) and not (dt_shifted.dt.day_of_week >= 5).any()
         )
         if is_weekday_daily:
-            future_idx = pd.bdate_range(
-                start=last_dt + pd.offsets.BDay(1), periods=n2
-            )
+            future_idx = pd.bdate_range(start=last_dt + pd.offsets.BDay(1), periods=n2)
             future_dt = pd.Series(future_idx)
         else:
             future_dt = pd.Series([last_dt + (i * delta) for i in range(1, n2 + 1)])
@@ -601,9 +600,7 @@ class PatternsPlotter(BasePlotter):
                 y=chart.L[b_idx] - offset,
                 mode="markers",
                 name="Bullish Patterns",
-                hovertext=[
-                    f"Bullish: {', '.join(bullish[i])}" for i in b_idx
-                ],
+                hovertext=[f"Bullish: {', '.join(bullish[i])}" for i in b_idx],
                 hoverinfo="text",
                 marker={"symbol": "triangle-up", "size": 8, "color": inc},
             )
@@ -617,9 +614,7 @@ class PatternsPlotter(BasePlotter):
                 y=chart.H[s_idx] + offset,
                 mode="markers",
                 name="Bearish Patterns",
-                hovertext=[
-                    f"Bearish: {', '.join(bearish[i])}" for i in s_idx
-                ],
+                hovertext=[f"Bearish: {', '.join(bearish[i])}" for i in s_idx],
                 hoverinfo="text",
                 marker={"symbol": "triangle-down", "size": 8, "color": dec},
             )
