@@ -50,8 +50,12 @@ class Chart:
         if resolved_date is not None:
             if not pd.api.types.is_datetime64_any_dtype(self.df[resolved_date]):
                 self.df[resolved_date] = pd.to_datetime(self.df[resolved_date])
+            if not self.df[resolved_date].is_monotonic_increasing:
+                self.df = self.df.sort_values(resolved_date, kind="mergesort")
             self.dt = self.df[resolved_date]
         elif isinstance(self.df.index, pd.DatetimeIndex):
+            if not self.df.index.is_monotonic_increasing:
+                self.df = self.df.sort_index(kind="mergesort")
             self.dt = pd.Series(self.df.index, index=self.df.index)
         else:
             raise KeyError(
@@ -76,6 +80,7 @@ class Chart:
         self.subplots = []
         self.shapes = []
         self._rangebreaks = []
+        self._themed_traces = {}
         self.title = title
         self.theme = self.THEMES.get(theme, theme)
         self._has_main_price = False
@@ -85,6 +90,49 @@ class Chart:
 
     def _default_fg_color(self) -> str:
         return "#e5e7eb" if self._is_dark_theme() else "#1f2937"
+
+    def _up_down_colors(self) -> tuple[str, str]:
+        if self._is_dark_theme():
+            return "#00ffad", "#ff5e5e"
+        return "#26a69a", "#ef5350"
+
+    def _default_line_color(self) -> str:
+        return "#e5e7eb" if self._is_dark_theme() else "#1f77b4"
+
+    def _track_themed_trace(self, trace, role: str):
+        self._themed_traces[id(trace)] = role
+        return trace
+
+    def _apply_trace_theme(self, trace, role: str):
+        if role == "candlestick":
+            inc, dec = self._up_down_colors()
+            trace.update(
+                increasing_line_color=inc,
+                decreasing_line_color=dec,
+                increasing_fillcolor=inc,
+                decreasing_fillcolor=dec,
+            )
+        elif role == "volume":
+            inc, dec = self._up_down_colors()
+            trace.update(marker_color=np.where(self.C >= self.O, inc, dec))
+        elif role == "signed_bars":
+            inc, dec = self._up_down_colors()
+            y_arr = np.asarray(trace.y, dtype=np.float64)
+            trace.update(marker_color=np.where(y_arr >= 0, inc, dec))
+        elif role == "bullish_marker":
+            inc, _ = self._up_down_colors()
+            trace.update(marker={"color": inc})
+        elif role == "bearish_marker":
+            _, dec = self._up_down_colors()
+            trace.update(marker={"color": dec})
+        elif role == "close_line":
+            trace.update(line={"color": self._default_line_color()})
+        elif role == "fg_line":
+            trace.update(line={"color": self._default_fg_color()})
+        elif role == "fg_marker":
+            trace.update(marker={"color": self._default_fg_color()})
+        elif role == "fg_text":
+            trace.update(textfont={"color": self._default_fg_color()})
 
     def set_title(self, title):
         """Set the chart title."""
@@ -134,9 +182,7 @@ class Chart:
         return self
 
     def _make_candlestick_trace(self, name="Price"):
-        is_dark = self._is_dark_theme()
-        inc = "#26a69a" if not is_dark else "#00ffad"
-        dec = "#ef5350" if not is_dark else "#ff5e5e"
+        inc, dec = self._up_down_colors()
         return go.Candlestick(
             x=self.dt,
             open=self.O,
@@ -152,39 +198,50 @@ class Chart:
 
     # --- Core Plots ---
     def add_candlestick(self, name="Price"):
-        self.main_traces.append(self._make_candlestick_trace(name))
+        trace = self._make_candlestick_trace(name)
+        self._track_themed_trace(trace, "candlestick")
+        self.main_traces.append(trace)
         self._has_main_price = True
         return self
 
     def add_line(self, name="Close Price", color=None):
-        if color is None:
-            color = "#1f77b4" if not self._is_dark_theme() else "#e5e7eb"
+        is_default = color is None
+        if is_default:
+            color = self._default_line_color()
         self._add_overlay(self.C, name, color, width=2)
+        if is_default:
+            self._track_themed_trace(self.main_traces[-1], "close_line")
         self._has_main_price = True
         return self
 
     def add_volume(self, height=0.15):
         if self.V is None:
             return self
-        is_dark = self._is_dark_theme()
-        inc = "#26a69a" if not is_dark else "#00ffad"
-        dec = "#ef5350" if not is_dark else "#ff5e5e"
+        inc, dec = self._up_down_colors()
         colors = np.where(self.C >= self.O, inc, dec)
-        return self._add_subplot(
-            [
-                go.Bar(
-                    x=self.dt,
-                    y=self.V,
-                    name="Volume",
-                    marker_color=colors,
-                    opacity=0.5,
-                )
-            ],
-            "Volume",
-            height,
+        trace = go.Bar(
+            x=self.dt,
+            y=self.V,
+            name="Volume",
+            marker_color=colors,
+            opacity=0.5,
         )
+        self._track_themed_trace(trace, "volume")
+        return self._add_subplot([trace], "Volume", height)
 
     # --- Generic Indicator Interface ---
+    @staticmethod
+    def _resolve_indicator_name(indicator_name: str):
+        import pytafast
+
+        key = indicator_name.upper()
+        config = INDICATOR_REGISTRY.get(key, {})
+        func = config.get("indicator_fn")
+        if func is None:
+            func_name = config.get("function", key)
+            func = getattr(pytafast, func_name, None)
+        return key, config, func
+
     def add_indicator(self, indicator_fn, *args, plotter=None, **kwargs):
         """
         Generic API to compute and add an indicator to the chart.
@@ -193,16 +250,19 @@ class Chart:
         """
         if indicator_fn is not None:
             if isinstance(indicator_fn, str):
-                import pytafast
-
-                name = indicator_fn.upper()
-                indicator_fn = getattr(pytafast, name)
+                name, config, resolved_fn = self._resolve_indicator_name(indicator_fn)
+                if name not in INDICATOR_REGISTRY and resolved_fn is None:
+                    raise AttributeError(
+                        f"module 'pytafast' has no indicator {indicator_fn!r}"
+                    )
+                indicator_fn = resolved_fn
             else:
                 name = indicator_fn.__name__.upper()
+                config = INDICATOR_REGISTRY.get(name, {})
         else:
             name = ""
+            config = {}
 
-        config = INDICATOR_REGISTRY.get(name, {})
         plotter_cls = plotter or config.get("plotter", LinePlotter)
         merged_kwargs = {**config.get("default_kwargs", {}), **kwargs}
 
@@ -213,16 +273,7 @@ class Chart:
     def __getattr__(self, name):
         """Dynamically route chainable add_<indicator> calls to add_indicator."""
         if name.startswith("add_"):
-            indicator_name = name[4:].upper()
-
-            import pytafast
-
-            config = INDICATOR_REGISTRY.get(indicator_name, {})
-
-            func = config.get("indicator_fn")
-            if func is None:
-                func_name = config.get("function", indicator_name)
-                func = getattr(pytafast, func_name, None)
+            indicator_name, config, func = self._resolve_indicator_name(name[4:])
 
             if indicator_name in INDICATOR_REGISTRY or func is not None:
                 plotter_cls = config.get("plotter", LinePlotter)
@@ -274,6 +325,8 @@ class Chart:
         return self
 
     def add_last(self, color="red"):
+        if len(self.C) == 0:
+            return self
         last_price = self.C[-1]
         self.add_hline(last_price, color=color, dash="dash")
         self.shapes.append(
@@ -288,43 +341,49 @@ class Chart:
         return self
 
     def add_points(self, x, y, name="Points", color=None, symbol="circle", size=8):
-        if color is None:
+        is_default = color is None
+        if is_default:
             color = self._default_fg_color()
-        if not isinstance(x, (list, np.ndarray, pd.Series)):
+        seq_types = (list, tuple, np.ndarray, pd.Series, pd.Index)
+        if not isinstance(x, seq_types):
             x = [x]
-        if not isinstance(y, (list, np.ndarray, pd.Series)):
+        if not isinstance(y, seq_types):
             y = [y]
-        self.main_traces.append(
-            go.Scatter(
-                x=x,
-                y=y,
-                mode="markers",
-                name=name,
-                marker={"color": color, "symbol": symbol, "size": size},
-            )
+        trace = go.Scatter(
+            x=x,
+            y=y,
+            mode="markers",
+            name=name,
+            marker={"color": color, "symbol": symbol, "size": size},
         )
+        if is_default:
+            self._track_themed_trace(trace, "fg_marker")
+        self.main_traces.append(trace)
         return self
 
     def add_text(self, x, y, text, color=None, position="top center"):
-        if color is None:
+        is_default = color is None
+        if is_default:
             color = self._default_fg_color()
-        if not isinstance(x, (list, np.ndarray, pd.Series)):
+        seq_types = (list, tuple, np.ndarray, pd.Series, pd.Index)
+        if not isinstance(x, seq_types):
             x = [x]
-        if not isinstance(y, (list, np.ndarray, pd.Series)):
+        if not isinstance(y, seq_types):
             y = [y]
-        if not isinstance(text, (list, np.ndarray, pd.Series)):
+        if not isinstance(text, seq_types):
             text = [text]
-        self.main_traces.append(
-            go.Scatter(
-                x=x,
-                y=y,
-                mode="text",
-                text=text,
-                textposition=position,
-                showlegend=False,
-                textfont={"color": color},
-            )
+        trace = go.Scatter(
+            x=x,
+            y=y,
+            mode="text",
+            text=text,
+            textposition=position,
+            showlegend=False,
+            textfont={"color": color},
         )
+        if is_default:
+            self._track_themed_trace(trace, "fg_text")
+        self.main_traces.append(trace)
         return self
 
     # --- Render Engine ---
@@ -356,16 +415,23 @@ class Chart:
 
         for t in main_traces:
             fig.add_trace(t, row=1, col=1)
+            role = self._themed_traces.get(id(t))
+            if role is not None:
+                self._apply_trace_theme(fig.data[-1], role)
         for i, sp in enumerate(self.subplots):
             row_num = i + 2
             for t in sp["traces"]:
                 fig.add_trace(t, row=row_num, col=1)
+                role = self._themed_traces.get(id(t))
+                if role is not None:
+                    self._apply_trace_theme(fig.data[-1], role)
             fig.update_yaxes(title_text=sp["name"], row=row_num, col=1)
             if sp.get("yrange"):
                 fig.update_yaxes(range=sp["yrange"], row=row_num, col=1)
             for hl in sp.get("hlines", []):
                 fig.add_hline(
                     y=hl,
+                    opacity=1.0,
                     line={
                         "color": "rgba(128, 128, 128, 0.5)",
                         "dash": "dash",
@@ -379,16 +445,19 @@ class Chart:
         for s in self.shapes:
             if s.get("type") == "text":
                 fig.add_annotation(
-                    x=s["x"],
+                    xref="x domain",
+                    x=1.0,
+                    xanchor="right",
+                    xshift=-4,
                     y=s["y"],
+                    yanchor="bottom",
+                    yshift=2,
                     text=s["text"],
-                    showarrow=True,
-                    arrowhead=1,
-                    ax=40,
-                    ay=0,
+                    showarrow=False,
                     font={"color": s["color"], "size": 12},
                     bgcolor=annotation_bg,
                     bordercolor=s["color"],
+                    borderpad=3,
                     row=1,
                     col=1,
                 )
@@ -410,14 +479,16 @@ class Chart:
                     for r in range(1, 2 + n_subplots):
                         fig.add_vline(
                             x=s["x0"],
-                            line={"color": s["color"], "dash": s["dash"]},
+                            opacity=1.0,
+                            line={"color": s["color"], "dash": s["dash"], "width": 1.5},
                             row=r,
                             col=1,
                         )
             elif s["axis"] == "y":
                 fig.add_hline(
                     y=s["y0"],
-                    line={"color": s["color"], "dash": s["dash"]},
+                    opacity=1.0,
+                    line={"color": s["color"], "dash": s["dash"], "width": 1.5},
                     row=1,
                     col=1,
                 )
@@ -428,6 +499,7 @@ class Chart:
             xaxis_rangeslider_visible=False,
             height=600 + (n_subplots * 150),
             margin={"l": 60, "r": 40, "t": 60, "b": 40},
+            legend={"traceorder": "normal"},
             hovermode="x unified",
             hoversubplots="axis",
         )
@@ -449,7 +521,10 @@ class Chart:
         )
         if self._rangebreaks:
             fig.update_xaxes(rangebreaks=self._rangebreaks)
-        fig.update_xaxes(rangeslider={"visible": True}, row=1 + n_subplots, col=1)
+        if n_subplots == 0:
+            fig.update_xaxes(
+                rangeslider={"visible": True, "thickness": 0.08}, row=1, col=1
+            )
         return fig
 
     def show(self):

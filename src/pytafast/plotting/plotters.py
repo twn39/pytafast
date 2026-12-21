@@ -83,8 +83,26 @@ class BasePlotter:
         return result, inputs, indicator_kwargs
 
 
+def _apply_on_valid(arr, fn):
+    """Apply a TA-Lib function over non-NaN entries to avoid leading-NaN propagation."""
+    valid = ~np.isnan(arr)
+    if not np.any(valid):
+        return np.full_like(arr, np.nan, dtype=np.float64)
+    res = fn(arr[valid])
+    if isinstance(res, tuple):
+        outs = []
+        for part in res:
+            buf = np.full_like(arr, np.nan, dtype=np.float64)
+            buf[valid] = part
+            outs.append(buf)
+        return tuple(outs)
+    buf = np.full_like(arr, np.nan, dtype=np.float64)
+    buf[valid] = res
+    return buf
+
+
 class LinePlotter(BasePlotter):
-    """Draws a single indicator line."""
+    """Draws single- or multi-output indicator lines."""
 
     def plot(self, chart):
         y, _, indicator_kwargs = self._compute(chart)
@@ -109,17 +127,37 @@ class LinePlotter(BasePlotter):
         yrange = self.kwargs.get("yrange", None)
         hlines = self.kwargs.get("hlines", None)
 
+        series_list = (
+            [(f"{name}_{i + 1}", part) for i, part in enumerate(y)]
+            if isinstance(y, tuple)
+            else [(name, y)]
+        )
+
         if subplot:
-            trace = go.Scatter(
-                x=chart.dt,
-                y=y,
-                mode="lines",
-                name=name,
-                line={"color": color, "width": width, "dash": dash},
-            )
-            chart._add_subplot([trace], name, height, yrange, hlines=hlines)
+            traces = [
+                go.Scatter(
+                    x=chart.dt,
+                    y=part,
+                    mode="lines",
+                    name=label,
+                    line={
+                        "color": color if i == 0 else None,
+                        "width": width,
+                        "dash": dash,
+                    },
+                )
+                for i, (label, part) in enumerate(series_list)
+            ]
+            chart._add_subplot(traces, name, height, yrange, hlines=hlines)
         else:
-            chart._add_overlay(y, name, color=color, width=width, dash=dash)
+            for i, (label, part) in enumerate(series_list):
+                chart._add_overlay(
+                    part,
+                    label,
+                    color=color if i == 0 else None,
+                    width=width,
+                    dash=dash,
+                )
 
 
 class BandPlotter(BasePlotter):
@@ -144,9 +182,19 @@ class OscillatorPlotter(BasePlotter):
     """Draws an oscillator line in a subplot with native horizontal reference lines."""
 
     def plot(self, chart):
-        y, _, _ = self._compute(chart)
+        y, _, indicator_kwargs = self._compute(chart)
 
-        name = self.kwargs.get("name", f"{self.indicator_fn.__name__}")
+        if "name" in self.kwargs:
+            name = self.kwargs["name"]
+        else:
+            period = (
+                self.args[0] if self.args else indicator_kwargs.get("timeperiod", "")
+            )
+            name = (
+                f"{self.indicator_fn.__name__}({period})"
+                if period != ""
+                else self.indicator_fn.__name__
+            )
         color = self.kwargs.get("color", None)
         height = self.kwargs.get("height", 0.2)
         yrange = self.kwargs.get("yrange", None)
@@ -165,20 +213,21 @@ class MACDPlotter(BasePlotter):
         (macd, signal, hist), _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.2)
-        inc = "#26a69a"
-        dec = "#ef5350"
+        inc, dec = chart._up_down_colors()
 
+        hist_trace = go.Bar(
+            x=chart.dt,
+            y=hist,
+            name="MACD Hist",
+            marker_color=np.where(hist >= 0, inc, dec),
+        )
+        chart._track_themed_trace(hist_trace, "signed_bars")
         traces = [
-            go.Bar(
-                x=chart.dt,
-                y=hist,
-                name="MACD Hist",
-                marker_color=np.where(hist >= 0, inc, dec),
-            ),
+            hist_trace,
             go.Scatter(x=chart.dt, y=macd, name="MACD"),
-            go.Scatter(x=chart.dt, y=signal, name="Signal"),
+            go.Scatter(x=chart.dt, y=signal, name="MACD Signal"),
         ]
-        chart._add_subplot(traces, "MACD", height)
+        chart._add_subplot(traces, "MACD", height, hlines=[0])
 
 
 class StochasticPlotter(BasePlotter):
@@ -192,7 +241,7 @@ class StochasticPlotter(BasePlotter):
             go.Scatter(x=chart.dt, y=slowk, name="%K"),
             go.Scatter(x=chart.dt, y=slowd, name="%D"),
         ]
-        chart._add_subplot(traces, "Stoch", height, [0, 100])
+        chart._add_subplot(traces, "Stoch", height, [0, 100], hlines=[20, 80])
 
 
 class AroonPlotter(BasePlotter):
@@ -224,13 +273,15 @@ class ADXPlotter(BasePlotter):
         mdi = pytafast.MINUS_DI(*inputs, *self.args, **indicator_kwargs)
 
         height = self.kwargs.get("height", 0.2)
+        adx_trace = go.Scatter(
+            x=chart.dt,
+            y=adx,
+            name=f"ADX({n})",
+            line={"color": chart._default_fg_color()},
+        )
+        chart._track_themed_trace(adx_trace, "fg_line")
         traces = [
-            go.Scatter(
-                x=chart.dt,
-                y=adx,
-                name=f"ADX({n})",
-                line={"color": chart._default_fg_color()},
-            ),
+            adx_trace,
             go.Scatter(
                 x=chart.dt,
                 y=pdi,
@@ -253,7 +304,7 @@ class TDIPlotter(BasePlotter):
     def plot(self, chart):
         import pytafast
 
-        n = self.kwargs.get("n", 13)
+        n = self.kwargs.get("timeperiod", self.kwargs.get("n", 13))
         rsi_ma1 = self.kwargs.get("rsi_ma1", 2)
         rsi_ma2 = self.kwargs.get("rsi_ma2", 7)
         bb_n = self.kwargs.get("bb_n", 34)
@@ -261,23 +312,26 @@ class TDIPlotter(BasePlotter):
         height = self.kwargs.get("height", 0.25)
 
         rsi = pytafast.RSI(chart.C, n)
-        rsi_price_line = pytafast.SMA(rsi, rsi_ma1)
-        trade_signal_line = pytafast.SMA(rsi, rsi_ma2)
-
-        u, m, lower = pytafast.BBANDS(rsi, bb_n, bb_sd, bb_sd)
+        rsi_price_line = _apply_on_valid(rsi, lambda x: pytafast.SMA(x, rsi_ma1))
+        trade_signal_line = _apply_on_valid(rsi, lambda x: pytafast.SMA(x, rsi_ma2))
+        u, m, lower = _apply_on_valid(
+            rsi, lambda x: pytafast.BBANDS(x, bb_n, bb_sd, bb_sd)
+        )
 
         traces = [
             go.Scatter(
                 x=chart.dt,
-                y=rsi_price_line,
-                name="RSI Price Line",
-                line={"color": "green", "width": 1.5},
+                y=u,
+                name="VB Upper",
+                line={"color": "rgba(65, 105, 225, 0.35)", "width": 1},
             ),
             go.Scatter(
                 x=chart.dt,
-                y=trade_signal_line,
-                name="Trade Signal",
-                line={"color": "red", "width": 1.5},
+                y=lower,
+                name="VB Lower",
+                line={"color": "rgba(65, 105, 225, 0.35)", "width": 1},
+                fill="tonexty",
+                fillcolor="rgba(65, 105, 225, 0.08)",
             ),
             go.Scatter(
                 x=chart.dt,
@@ -287,20 +341,18 @@ class TDIPlotter(BasePlotter):
             ),
             go.Scatter(
                 x=chart.dt,
-                y=u,
-                name="VB Upper",
-                line={"color": "rgba(0,0,255,0.2)", "width": 1},
+                y=rsi_price_line,
+                name="RSI Price Line",
+                line={"color": "#26a69a", "width": 1.5},
             ),
             go.Scatter(
                 x=chart.dt,
-                y=lower,
-                name="VB Lower",
-                line={"color": "rgba(0,0,255,0.2)", "width": 1},
-                fill="tonexty",
-                fillcolor="rgba(0,0,255,0.05)",
+                y=trade_signal_line,
+                name="Trade Signal",
+                line={"color": "#ef5350", "width": 1.5},
             ),
         ]
-        chart._add_subplot(traces, "TDI", height)
+        chart._add_subplot(traces, "TDI", height, [0, 100], hlines=[32, 50, 68])
 
 
 class KSTPlotter(BasePlotter):
@@ -312,9 +364,9 @@ class KSTPlotter(BasePlotter):
         height = self.kwargs.get("height", 0.2)
         traces = [
             go.Scatter(x=chart.dt, y=k, name="KST"),
-            go.Scatter(x=chart.dt, y=s, name="Signal"),
+            go.Scatter(x=chart.dt, y=s, name="KST Signal"),
         ]
-        chart._add_subplot(traces, "KST", height)
+        chart._add_subplot(traces, "KST", height, hlines=[0])
 
 
 class SMIPlotter(BasePlotter):
@@ -326,9 +378,9 @@ class SMIPlotter(BasePlotter):
         height = self.kwargs.get("height", 0.2)
         traces = [
             go.Scatter(x=chart.dt, y=smi, name="SMI"),
-            go.Scatter(x=chart.dt, y=signal, name="Signal", line={"dash": "dash"}),
+            go.Scatter(x=chart.dt, y=signal, name="SMI Signal", line={"dash": "dash"}),
         ]
-        chart._add_subplot(traces, "SMI", height, [-100, 100])
+        chart._add_subplot(traces, "SMI", height, [-100, 100], hlines=[-40, 0, 40])
 
 
 class IchimokuPlotter(BasePlotter):
@@ -336,6 +388,9 @@ class IchimokuPlotter(BasePlotter):
 
     def plot(self, chart):
         import pytafast
+
+        if len(chart.dt) == 0:
+            return
 
         n1 = self.kwargs.get("n1", 9)
         n2 = self.kwargs.get("n2", 26)
@@ -355,25 +410,40 @@ class IchimokuPlotter(BasePlotter):
         b_low = pytafast.MIN(chart.L, n3)
         ssb = (b_high + b_low) / 2.0
 
-        dt_shifted = pd.to_datetime(chart.dt)
-        delta = dt_shifted.diff().median()
-        future_dt = [dt_shifted.iloc[-1] + (i * delta) for i in range(1, n2 + 1)]
-        all_dt = np.concatenate([chart.dt.values, np.array(future_dt)])
+        dt_shifted = pd.to_datetime(chart.dt).reset_index(drop=True)
+        delta = dt_shifted.diff().median() if len(dt_shifted) > 1 else pd.Timedelta(days=1)
+        if pd.isna(delta) or delta <= pd.Timedelta(0):
+            delta = pd.Timedelta(days=1)
+
+        last_dt = dt_shifted.iloc[-1]
+        is_weekday_daily = (
+            delta == pd.Timedelta(days=1)
+            and not (dt_shifted.dt.day_of_week >= 5).any()
+        )
+        if is_weekday_daily:
+            future_idx = pd.bdate_range(
+                start=last_dt + pd.offsets.BDay(1), periods=n2
+            )
+            future_dt = pd.Series(future_idx)
+        else:
+            future_dt = pd.Series([last_dt + (i * delta) for i in range(1, n2 + 1)])
+
+        all_dt = pd.concat([dt_shifted, future_dt], ignore_index=True)
 
         ssa_padded = np.full(len(all_dt), np.nan)
         ssb_padded = np.full(len(all_dt), np.nan)
         ssa_padded[n2 : n2 + len(ssa)] = ssa
         ssb_padded[n2 : n2 + len(ssb)] = ssb
 
-        chart._add_overlay(tenkan, "Tenkan", "blue", 1)
-        chart._add_overlay(kijun, "Kijun", "red", 1)
+        chart._add_overlay(tenkan, "Tenkan", "#2962ff", 1.2)
+        chart._add_overlay(kijun, "Kijun", "#e53935", 1.2)
 
         chart.main_traces.append(
             go.Scatter(
                 x=all_dt,
                 y=ssa_padded,
                 name="Senkou Span A",
-                line={"color": "rgba(0, 255, 0, 0.3)", "width": 1},
+                line={"color": "rgba(38, 166, 154, 0.7)", "width": 1},
             )
         )
         chart.main_traces.append(
@@ -381,9 +451,9 @@ class IchimokuPlotter(BasePlotter):
                 x=all_dt,
                 y=ssb_padded,
                 name="Senkou Span B",
-                line={"color": "rgba(255, 0, 0, 0.3)", "width": 1},
+                line={"color": "rgba(239, 83, 80, 0.7)", "width": 1},
                 fill="tonexty",
-                fillcolor="rgba(144, 238, 144, 0.1)",
+                fillcolor="rgba(38, 166, 154, 0.15)",
             )
         )
 
@@ -408,6 +478,7 @@ class SARPlotter(BasePlotter):
             name="SAR",
             marker={"color": chart._default_fg_color(), "size": 4},
         )
+        chart._track_themed_trace(trace, "fg_marker")
         chart.main_traces.append(trace)
 
 
@@ -421,9 +492,9 @@ class EMVPlotter(BasePlotter):
         height = self.kwargs.get("height", 0.2)
         traces = [
             go.Scatter(x=chart.dt, y=v, name="EMV", line={"width": 1}, opacity=0.5),
-            go.Scatter(x=chart.dt, y=sv, name=f"Signal({n})", line={"width": 2}),
+            go.Scatter(x=chart.dt, y=sv, name=f"EMV Signal({n})", line={"width": 2}),
         ]
-        chart._add_subplot(traces, "EMV", height)
+        chart._add_subplot(traces, "EMV", height, hlines=[0])
 
 
 class CMFPlotter(BasePlotter):
@@ -434,7 +505,7 @@ class CMFPlotter(BasePlotter):
 
         height = self.kwargs.get("height", 0.2)
         trace = go.Scatter(x=chart.dt, y=v, name="CMF")
-        chart._add_subplot([trace], "CMF", height)
+        chart._add_subplot([trace], "CMF", height, hlines=[0])
 
 
 class OBVPlotter(BasePlotter):
@@ -456,13 +527,15 @@ class DPOPlotter(BasePlotter):
         n = self.args[0] if self.args else indicator_kwargs.get("timeperiod", 10)
 
         height = self.kwargs.get("height", 0.2)
+        inc, dec = chart._up_down_colors()
         trace = go.Bar(
             x=chart.dt,
             y=v,
             name=f"DPO({n})",
-            marker_color=np.where(v >= 0, "green", "red"),
+            marker_color=np.where(v >= 0, inc, dec),
         )
-        chart._add_subplot([trace], "DPO", height)
+        chart._track_themed_trace(trace, "signed_bars")
+        chart._add_subplot([trace], "DPO", height, hlines=[0])
 
 
 class CLVPlotter(BasePlotter):
@@ -475,7 +548,7 @@ class CLVPlotter(BasePlotter):
 
         height = self.kwargs.get("height", 0.15)
         trace = go.Scatter(x=chart.dt, y=v, name="CLV")
-        chart._add_subplot([trace], "CLV", height)
+        chart._add_subplot([trace], "CLV", height, [-1.05, 1.05], hlines=[0])
 
 
 class VolatilityPlotter(BasePlotter):
@@ -493,40 +566,65 @@ class VolatilityPlotter(BasePlotter):
 
         height = self.kwargs.get("height", 0.2)
         trace = go.Scatter(x=chart.dt, y=v, name=f"ChaikinVol({n})")
-        chart._add_subplot([trace], "Chaikin Vol %", height)
+        chart._add_subplot([trace], "Chaikin Vol %", height, hlines=[0])
 
 
 class PatternsPlotter(BasePlotter):
-    """Finds and labels all candlestick patterns automatically on the main chart."""
+    """Finds and labels all candlestick patterns aggregated by bullish/bearish direction."""
 
     def plot(self, chart):
         import pytafast
 
-        patterns = [m for m in dir(pytafast) if m.startswith("CDL")]
-        first_pattern = True
+        if len(chart.C) == 0:
+            return
+
+        patterns = [m for m in pytafast.__all__ if m.startswith("CDL")]
+        bullish: dict[int, list[str]] = {}
+        bearish: dict[int, list[str]] = {}
 
         for p_name in patterns:
             res = getattr(pytafast, p_name)(chart.O, chart.H, chart.L, chart.C)
-            hit_idx = np.where(res != 0)[0]
-            if len(hit_idx) > 0:
-                chart.main_traces.append(
-                    go.Scatter(
-                        x=chart.dt.iloc[hit_idx],
-                        y=chart.H[hit_idx] * 1.02,
-                        mode="markers",
-                        name="Candlestick Patterns" if first_pattern else p_name,
-                        legendgroup="candlestick_patterns",
-                        showlegend=first_pattern,
-                        text=[p_name[3:]] * len(hit_idx),
-                        hovertext=[
-                            f"{p_name[3:]} ({'Bullish' if res[idx] > 0 else 'Bearish'})"
-                            for idx in hit_idx
-                        ],
-                        hoverinfo="text",
-                        marker={"symbol": "triangle-down", "size": 8},
-                    )
-                )
-                first_pattern = False
+            short = p_name[3:]
+            for idx in np.where(res > 0)[0]:
+                bullish.setdefault(int(idx), []).append(short)
+            for idx in np.where(res < 0)[0]:
+                bearish.setdefault(int(idx), []).append(short)
+
+        span = float(np.nanmax(chart.H) - np.nanmin(chart.L))
+        offset = max(span * 0.025, 1e-6)
+        inc, dec = chart._up_down_colors()
+
+        if bullish:
+            b_idx = sorted(bullish)
+            trace = go.Scatter(
+                x=chart.dt.iloc[b_idx],
+                y=chart.L[b_idx] - offset,
+                mode="markers",
+                name="Bullish Patterns",
+                hovertext=[
+                    f"Bullish: {', '.join(bullish[i])}" for i in b_idx
+                ],
+                hoverinfo="text",
+                marker={"symbol": "triangle-up", "size": 8, "color": inc},
+            )
+            chart._track_themed_trace(trace, "bullish_marker")
+            chart.main_traces.append(trace)
+
+        if bearish:
+            s_idx = sorted(bearish)
+            trace = go.Scatter(
+                x=chart.dt.iloc[s_idx],
+                y=chart.H[s_idx] + offset,
+                mode="markers",
+                name="Bearish Patterns",
+                hovertext=[
+                    f"Bearish: {', '.join(bearish[i])}" for i in s_idx
+                ],
+                hoverinfo="text",
+                marker={"symbol": "triangle-down", "size": 8, "color": dec},
+            )
+            chart._track_themed_trace(trace, "bearish_marker")
+            chart.main_traces.append(trace)
 
 
 class EnvelopePlotter(BasePlotter):

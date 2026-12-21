@@ -1196,7 +1196,8 @@ def CMF(inHigh, inLow, inClose, inVolume, timeperiod=20):
     v = _ensure_array(inVolume)
     clv = CLV(h, low_val, c)
     vol_clv = clv * v
-    out = SUM(vol_clv, timeperiod) / SUM(v, timeperiod)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = SUM(vol_clv, timeperiod) / SUM(v, timeperiod)
     if is_series:
         return pd.Series(out, index=inClose.index, name="CMF")
     return out
@@ -1265,8 +1266,11 @@ def EMV(inHigh, inLow, inVolume, timeperiod=9, vol_divisor=10000.0):
         mid_move = np.diff(mid, prepend=np.nan)
 
     hl_diff = h - low_val
-    box_ratio = np.where(hl_diff == 0, np.nan, (v / vol_divisor) / hl_diff)
-    emv = np.where(np.isnan(box_ratio), np.nan, mid_move / box_ratio)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        box_ratio = np.where(hl_diff == 0, np.nan, (v / vol_divisor) / hl_diff)
+        emv = np.where(
+            (box_ratio == 0) | np.isnan(box_ratio), np.nan, mid_move / box_ratio
+        )
 
     ma_emv = np.full_like(emv, np.nan)
     valid_mask = ~np.isnan(emv)

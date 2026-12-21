@@ -50,6 +50,7 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
     },
     "KELTNERCHANNELS": {
         "plotter": BandPlotter,
+        "function": "keltnerChannels",
         "default_kwargs": {
             "fillcolor": "rgba(255,165,0,0.1)",
             "linecolor": "rgba(255,165,0,0.3)",
@@ -67,6 +68,7 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
     },
     "DONCHIANCHANNEL": {
         "plotter": BandPlotter,
+        "function": "DonchianChannel",
         "default_kwargs": {
             "fillcolor": "rgba(200,200,200,0.05)",
             "linecolor": "rgba(200,200,200,0.3)",
@@ -103,18 +105,24 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
         "plotter": LinePlotter,
         "default_kwargs": {"subplot": True, "height": 0.15},
     },
-    "CCI": {"plotter": LinePlotter, "default_kwargs": {"subplot": True}},
-    "MOM": {"plotter": LinePlotter, "default_kwargs": {"subplot": True}},
+    "CCI": {
+        "plotter": LinePlotter,
+        "default_kwargs": {"subplot": True, "hlines": [-100, 100]},
+    },
+    "MOM": {"plotter": LinePlotter, "default_kwargs": {"subplot": True, "hlines": [0]}},
     "MOMENTUM": {
         "plotter": LinePlotter,
         "function": "MOM",
-        "default_kwargs": {"subplot": True, "height": 0.2},
+        "default_kwargs": {"subplot": True, "height": 0.2, "hlines": [0]},
     },
     "MFI": {
         "plotter": LinePlotter,
-        "default_kwargs": {"subplot": True, "yrange": [0, 100]},
+        "default_kwargs": {"subplot": True, "yrange": [0, 100], "hlines": [20, 80]},
     },
-    "TRIX": {"plotter": LinePlotter, "default_kwargs": {"subplot": True}},
+    "TRIX": {
+        "plotter": LinePlotter,
+        "default_kwargs": {"subplot": True, "hlines": [0]},
+    },
     "ROC": {"plotter": OscillatorPlotter, "default_kwargs": {"hlines": [0]}},
     # Subplots - Custom/Multi-line
     "MACD": {"plotter": MACDPlotter, "default_kwargs": {}},
@@ -134,12 +142,12 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
     "PATTERNS": {"plotter": PatternsPlotter, "default_kwargs": {}},
     "ADOSC": {
         "plotter": LinePlotter,
-        "default_kwargs": {"subplot": True, "height": 0.2},
+        "default_kwargs": {"subplot": True, "height": 0.2, "hlines": [0]},
     },
     "CHAIKIN_OSC": {
         "plotter": LinePlotter,
         "function": "ADOSC",
-        "default_kwargs": {"subplot": True, "height": 0.2},
+        "default_kwargs": {"subplot": True, "height": 0.2, "hlines": [0]},
     },
 }
 
