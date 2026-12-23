@@ -1,20 +1,25 @@
 // pytafast_ext - Main module definition
 #include "bindings.h"
 #include "common.h"
+#include <atomic>
 #include <mutex>
 
 static std::once_flag ta_init_flag;
+static std::atomic<bool> ta_initialized{false};
 
 void initialize() {
   std::call_once(ta_init_flag, []() {
     TA_RetCode retcode = TA_Initialize();
     check_ta_retcode(retcode, "TA_Initialize");
+    ta_initialized.store(true, std::memory_order_release);
   });
 }
 
 void shutdown() {
-  TA_RetCode retcode = TA_Shutdown();
-  check_ta_retcode(retcode, "TA_Shutdown");
+  if (ta_initialized.exchange(false, std::memory_order_acq_rel)) {
+    TA_RetCode retcode = TA_Shutdown();
+    check_ta_retcode(retcode, "TA_Shutdown");
+  }
 }
 
 NB_MODULE(pytafast_ext, m) {

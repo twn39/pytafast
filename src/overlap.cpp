@@ -206,10 +206,13 @@ DoubleArrayOUT wma(DoubleArrayIN inReal, int optInTimePeriod = 30) {
 // ---------------------------------------------------------
 DoubleArrayOUT zigzag(DoubleArrayIN inHigh, DoubleArrayIN inLow,
                       double change = 10.0, bool percent = true) {
-  if (inHigh.size() == 0 || inLow.size() == 0) {
-    return DoubleArrayOUT(nullptr, {0}, nb::handle());
+  if (change <= 0.0) {
+    throw std::invalid_argument("ZIGZAG: change must be > 0");
   }
   check_lengths("ZIGZAG", inHigh.shape(0), {inLow.shape(0)});
+  if (inHigh.size() == 0) {
+    return DoubleArrayOUT(nullptr, {0}, nb::handle());
+  }
   size_t size = inHigh.shape(0);
   auto [outData, owner] = alloc_output(size, 0);
   gsl::span<double> out(outData.get(), size);
@@ -317,6 +320,12 @@ DoubleArrayOUT zigzag(DoubleArrayIN inHigh, DoubleArrayIN inLow,
 // ---------------------------------------------------------
 DoubleArrayOUT alma(DoubleArrayIN inReal, int optInTimePeriod = 9,
                     double optInOffset = 0.85, double optInSigma = 6.0) {
+  if (optInTimePeriod <= 0) {
+    throw std::invalid_argument("ALMA: optInTimePeriod must be > 0");
+  }
+  if (optInSigma <= 0.0) {
+    throw std::invalid_argument("ALMA: optInSigma must be > 0");
+  }
   if (inReal.size() == 0) {
     return DoubleArrayOUT(nullptr, {0}, nb::handle());
   }
@@ -364,10 +373,13 @@ DoubleArrayOUT alma(DoubleArrayIN inReal, int optInTimePeriod = 9,
 // ---------------------------------------------------------
 DoubleArrayOUT evwma(DoubleArrayIN inReal, DoubleArrayIN inVolume,
                      int optInTimePeriod = 30) {
-  if (inReal.size() == 0 || inVolume.size() == 0) {
-    return DoubleArrayOUT(nullptr, {0}, nb::handle());
+  if (optInTimePeriod <= 0) {
+    throw std::invalid_argument("EVWMA: optInTimePeriod must be > 0");
   }
   check_lengths("EVWMA", inReal.shape(0), {inVolume.shape(0)});
+  if (inReal.size() == 0) {
+    return DoubleArrayOUT(nullptr, {0}, nb::handle());
+  }
   size_t size = inReal.shape(0);
   int lookback = optInTimePeriod - 1;
   auto [outData, owner] = alloc_output(size, lookback);
@@ -406,6 +418,9 @@ DoubleArrayOUT evwma(DoubleArrayIN inReal, DoubleArrayIN inVolume,
 // ZERO LAG EXPONENTIAL MOVING AVERAGE (ZLEMA)
 // ---------------------------------------------------------
 DoubleArrayOUT zlema(DoubleArrayIN inReal, int optInTimePeriod = 30) {
+  if (optInTimePeriod <= 0) {
+    throw std::invalid_argument("ZLEMA: optInTimePeriod must be > 0");
+  }
   if (inReal.size() == 0) {
     return DoubleArrayOUT(nullptr, {0}, nb::handle());
   }

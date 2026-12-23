@@ -84,6 +84,7 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
     },
     "ENVELOPE": {
         "plotter": EnvelopePlotter,
+        "function": "SMA",
         "default_kwargs": {"color": "rgba(0, 0, 255, 0.1)"},
     },
     "ICHIMOKU": {"plotter": IchimokuPlotter, "default_kwargs": {}},
@@ -137,8 +138,13 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
     "OBV": {"plotter": OBVPlotter, "default_kwargs": {}},
     "DPO": {"plotter": DPOPlotter, "default_kwargs": {}},
     "CLV": {"plotter": CLVPlotter, "default_kwargs": {}},
-    "CHV": {"plotter": VolatilityPlotter, "default_kwargs": {}},
-    "VOLATILITY": {"plotter": VolatilityPlotter, "default_kwargs": {}},
+    "CHV": {"plotter": VolatilityPlotter, "inputs": ("H", "L"), "default_kwargs": {}},
+    "VOLATILITY": {
+        "plotter": VolatilityPlotter,
+        "function": "CHV",
+        "inputs": ("H", "L"),
+        "default_kwargs": {},
+    },
     "PATTERNS": {"plotter": PatternsPlotter, "default_kwargs": {}},
     "ADOSC": {
         "plotter": LinePlotter,
@@ -152,10 +158,15 @@ INDICATOR_REGISTRY: Dict[str, Any] = {
 }
 
 
-def register_custom_indicator(name, plotter_cls, indicator_fn=None, **default_kwargs):
+def register_custom_indicator(
+    name, plotter_cls, indicator_fn=None, inputs=None, **default_kwargs
+):
     """Allows runtime registration of custom indicator plotters on Chart."""
-    INDICATOR_REGISTRY[name.upper()] = {
+    entry: Dict[str, Any] = {
         "plotter": plotter_cls,
         "indicator_fn": indicator_fn,
         "default_kwargs": default_kwargs,
     }
+    if inputs is not None:
+        entry["inputs"] = tuple(inputs)
+    INDICATOR_REGISTRY[name.upper()] = entry

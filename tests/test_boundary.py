@@ -1048,3 +1048,111 @@ class TestPublicAPI:
             assert repo_stub.read_text().splitlines() == (
                 installed_stub.read_text().splitlines()
             ), "src/pytafast/pytafast_ext.pyi drifted from nanobind_add_stub output"
+
+
+class TestCustomCppValidation:
+    """Validate parameter bounds and empty-vs-nonempty length checks in C++ custom indicators."""
+
+    @pytest.mark.parametrize("period", [0, -1, -10])
+    def test_alma_evwma_zlema_invalid_period(self, period):
+        arr = np.linspace(10.0, 20.0, 30)
+        vol = np.full(30, 1000.0)
+        with pytest.raises(ValueError):
+            pytafast.ALMA(arr, timeperiod=period)
+        with pytest.raises(ValueError):
+            pytafast.EVWMA(arr, vol, timeperiod=period)
+        with pytest.raises(ValueError):
+            pytafast.ZLEMA(arr, timeperiod=period)
+
+    @pytest.mark.parametrize("sigma", [0.0, -2.0])
+    def test_alma_invalid_sigma(self, sigma):
+        arr = np.linspace(10.0, 20.0, 30)
+        with pytest.raises(ValueError):
+            pytafast.ALMA(arr, timeperiod=9, sigma=sigma)
+
+    @pytest.mark.parametrize("change", [0.0, -5.0])
+    def test_zigzag_invalid_change(self, change):
+        hi = np.linspace(11.0, 21.0, 30)
+        lo = np.linspace(10.0, 20.0, 30)
+        with pytest.raises(ValueError):
+            pytafast.ZIGZAG(hi, lo, change=change)
+
+    def test_zigzag_and_evwma_empty_vs_nonempty_mismatch(self):
+        empty = np.array([], dtype=np.float64)
+        non_empty = np.array([1.0, 2.0, 3.0], dtype=np.float64)
+        with pytest.raises(ValueError):
+            pytafast.ZIGZAG(empty, non_empty)
+        with pytest.raises(ValueError):
+            pytafast.EVWMA(empty, non_empty)
+
+
+class TestCustomPythonIndicatorConsistency:
+    """Ensure pure-Python indicators have identical ndarray vs Series semantics."""
+
+    def test_interior_nan_parity_ndarray_vs_series(self):
+        import pandas as pd
+
+        rng = np.random.default_rng(42)
+        n = 120
+        close = 100.0 + np.cumsum(rng.normal(0, 1, n))
+        high = close + np.abs(rng.normal(0.5, 0.2, n))
+        low = close - np.abs(rng.normal(0.5, 0.2, n))
+        vol = rng.uniform(1000.0, 5000.0, n)
+
+        close[40] = np.nan
+        high[40] = np.nan
+        low[40] = np.nan
+        vol[40] = np.nan
+
+        idx = pd.date_range("2025-01-01", periods=n)
+        s_c = pd.Series(close, index=idx)
+        s_h = pd.Series(high, index=idx)
+        s_l = pd.Series(low, index=idx)
+        s_v = pd.Series(vol, index=idx)
+
+        for a_out, s_out in [
+            (pytafast.SMI(high, low, close), pytafast.SMI(s_h, s_l, s_c)),
+            (pytafast.KST(close), pytafast.KST(s_c)),
+            (pytafast.EMV(high, low, vol), pytafast.EMV(s_h, s_l, s_v)),
+        ]:
+            for a_part, s_part in zip(a_out, s_out):
+                assert isinstance(s_part, pd.Series)
+                np.testing.assert_allclose(a_part, s_part.to_numpy(), equal_nan=True)
+
+        for fn in (pytafast.VHF, pytafast.HMA):
+            a_out = fn(close)
+            s_out = fn(s_c)
+            assert isinstance(s_out, pd.Series)
+            np.testing.assert_allclose(a_out, s_out.to_numpy(), equal_nan=True)
+
+    def test_custom_multi_input_length_mismatch(self):
+        a = np.linspace(10.0, 20.0, 30)
+        short = a[:20]
+        with pytest.raises(ValueError):
+            pytafast.DonchianChannel(a, short)
+        with pytest.raises(ValueError):
+            pytafast.keltnerChannels(a, a, short)
+        with pytest.raises(ValueError):
+            pytafast.CLV(a, short, a)
+        with pytest.raises(ValueError):
+            pytafast.CMF(a, a, a, short)
+        with pytest.raises(ValueError):
+            pytafast.CHV(a, short)
+        with pytest.raises(ValueError):
+            pytafast.EMV(a, a, short)
+        with pytest.raises(ValueError):
+            pytafast.SNR(a, short, a)
+        with pytest.raises(ValueError):
+            pytafast.SMI(a, a, short)
+
+    def test_custom_empty_arrays(self):
+        empty = np.array([], dtype=np.float64)
+        for fn in (pytafast.VHF, pytafast.HMA, pytafast.DPO):
+            out = fn(empty)
+            assert len(out) == 0
+        for parts in (
+            pytafast.KST(empty),
+            pytafast.EMV(empty, empty, empty),
+            pytafast.SMI(empty, empty, empty),
+        ):
+            assert all(len(p) == 0 for p in parts)

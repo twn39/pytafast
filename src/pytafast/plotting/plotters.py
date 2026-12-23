@@ -1,8 +1,16 @@
 # src/pytafast/plotting/plotters.py
+import functools
 import inspect
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+
+from .._core import _apply_on_valid
+
+
+@functools.lru_cache(maxsize=256)
+def _get_param_names(fn) -> tuple[str, ...]:
+    return tuple(inspect.signature(fn).parameters.keys())
 
 
 class BasePlotter:
@@ -21,8 +29,16 @@ class BasePlotter:
 
     def _map_inputs(self, chart, params=None):
         """Map chart fields (O, H, L, C, V) to the parameters of indicator_fn."""
+        explicit_inputs = self.kwargs.get("_inputs")
+        if explicit_inputs is not None:
+            field_map = {"O": chart.O, "H": chart.H, "L": chart.L, "C": chart.C}
+            return [
+                self._require_volume(chart) if key == "V" else field_map[key]
+                for key in explicit_inputs
+            ]
+
         if params is None:
-            params = list(inspect.signature(self.indicator_fn).parameters.keys())
+            params = _get_param_names(self.indicator_fn)
 
         if (
             "inOpen" in params
@@ -76,29 +92,11 @@ class BasePlotter:
 
     def _compute(self, chart):
         """Resolve inputs/kwargs from signature and execute indicator_fn."""
-        params = list(inspect.signature(self.indicator_fn).parameters.keys())
+        params = _get_param_names(self.indicator_fn)
         inputs = self._map_inputs(chart, params)
         indicator_kwargs = self._get_indicator_kwargs(params)
         result = self.indicator_fn(*inputs, *self.args, **indicator_kwargs)
         return result, inputs, indicator_kwargs
-
-
-def _apply_on_valid(arr, fn):
-    """Apply a TA-Lib function over non-NaN entries to avoid leading-NaN propagation."""
-    valid = ~np.isnan(arr)
-    if not np.any(valid):
-        return np.full_like(arr, np.nan, dtype=np.float64)
-    res = fn(arr[valid])
-    if isinstance(res, tuple):
-        outs = []
-        for part in res:
-            buf = np.full_like(arr, np.nan, dtype=np.float64)
-            buf[valid] = part
-            outs.append(buf)
-        return tuple(outs)
-    buf = np.full_like(arr, np.nan, dtype=np.float64)
-    buf[valid] = res
-    return buf
 
 
 class LinePlotter(BasePlotter):
@@ -541,9 +539,7 @@ class CLVPlotter(BasePlotter):
     """Draws Close Location Value (CLV) line."""
 
     def plot(self, chart):
-        import pytafast
-
-        v = pytafast.CLV(chart.H, chart.L, chart.C)
+        v, _, _ = self._compute(chart)
 
         height = self.kwargs.get("height", 0.15)
         trace = go.Scatter(x=chart.dt, y=v, name="CLV")
@@ -554,14 +550,8 @@ class VolatilityPlotter(BasePlotter):
     """Draws Chaikin Volatility line."""
 
     def plot(self, chart):
-        import pytafast
-
-        n = (
-            self.args[0]
-            if self.args
-            else self.kwargs.get("timeperiod", self.kwargs.get("n", 10))
-        )
-        v = pytafast.CHV(chart.H, chart.L, n)
+        v, _, indicator_kwargs = self._compute(chart)
+        n = self.args[0] if self.args else indicator_kwargs.get("timeperiod", 10)
 
         height = self.kwargs.get("height", 0.2)
         trace = go.Scatter(x=chart.dt, y=v, name=f"ChaikinVol({n})")
@@ -626,8 +616,6 @@ class EnvelopePlotter(BasePlotter):
     """Draws a Moving Average Envelope around SMA."""
 
     def plot(self, chart):
-        import pytafast
-
         n = (
             self.args[0]
             if len(self.args) > 0
@@ -642,7 +630,7 @@ class EnvelopePlotter(BasePlotter):
             "fillcolor", self.kwargs.get("color", "rgba(0, 0, 255, 0.1)")
         )
 
-        ma = pytafast.SMA(chart.C, n)
+        ma = self.indicator_fn(chart.C, n)
         u = ma * (1 + p / 100.0)
         lower = ma * (1 - p / 100.0)
 

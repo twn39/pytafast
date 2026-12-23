@@ -1,4 +1,5 @@
 # src/pytafast/plotting/chart.py
+from dataclasses import dataclass
 import importlib.util
 import numpy as np
 import pandas as pd
@@ -7,6 +8,37 @@ from plotly.subplots import make_subplots
 
 from .plotters import LinePlotter
 from .registry import INDICATOR_REGISTRY
+
+
+@dataclass(frozen=True, slots=True)
+class ThemePalette:
+    """Immutable color palette for a chart theme."""
+
+    fg: str
+    up: str
+    down: str
+    line: str
+    annotation_bg: str
+
+
+_LIGHT_PALETTE = ThemePalette(
+    fg="#1f2937",
+    up="#26a69a",
+    down="#ef5350",
+    line="#1f77b4",
+    annotation_bg="white",
+)
+_DARK_PALETTE = ThemePalette(
+    fg="#e5e7eb",
+    up="#00ffad",
+    down="#ff5e5e",
+    line="#e5e7eb",
+    annotation_bg="#1e1e1e",
+)
+
+
+def _palette_for_theme(theme: str) -> ThemePalette:
+    return _DARK_PALETTE if "dark" in theme.lower() else _LIGHT_PALETTE
 
 
 def _resolve_column(df, name):
@@ -80,59 +112,63 @@ class Chart:
         self.subplots = []
         self.shapes = []
         self._rangebreaks = []
-        self._themed_traces = {}
+        self._themed_roles: list[tuple[object, str]] = []
         self.title = title
         self.theme = self.THEMES.get(theme, theme)
         self._has_main_price = False
+
+    def _palette(self) -> ThemePalette:
+        return _palette_for_theme(self.theme)
 
     def _is_dark_theme(self) -> bool:
         return "dark" in self.theme.lower()
 
     def _default_fg_color(self) -> str:
-        return "#e5e7eb" if self._is_dark_theme() else "#1f2937"
+        return self._palette().fg
 
     def _up_down_colors(self) -> tuple[str, str]:
-        if self._is_dark_theme():
-            return "#00ffad", "#ff5e5e"
-        return "#26a69a", "#ef5350"
+        p = self._palette()
+        return p.up, p.down
 
     def _default_line_color(self) -> str:
-        return "#e5e7eb" if self._is_dark_theme() else "#1f77b4"
+        return self._palette().line
 
     def _track_themed_trace(self, trace, role: str):
-        self._themed_traces[id(trace)] = role
+        self._themed_roles.append((trace, role))
         return trace
 
+    def _lookup_trace_role(self, trace) -> str | None:
+        for ref, role in self._themed_roles:
+            if ref is trace:
+                return role
+        return None
+
     def _apply_trace_theme(self, trace, role: str):
+        p = self._palette()
         if role == "candlestick":
-            inc, dec = self._up_down_colors()
             trace.update(
-                increasing_line_color=inc,
-                decreasing_line_color=dec,
-                increasing_fillcolor=inc,
-                decreasing_fillcolor=dec,
+                increasing_line_color=p.up,
+                decreasing_line_color=p.down,
+                increasing_fillcolor=p.up,
+                decreasing_fillcolor=p.down,
             )
         elif role == "volume":
-            inc, dec = self._up_down_colors()
-            trace.update(marker_color=np.where(self.C >= self.O, inc, dec))
+            trace.update(marker_color=np.where(self.C >= self.O, p.up, p.down))
         elif role == "signed_bars":
-            inc, dec = self._up_down_colors()
             y_arr = np.asarray(trace.y, dtype=np.float64)
-            trace.update(marker_color=np.where(y_arr >= 0, inc, dec))
+            trace.update(marker_color=np.where(y_arr >= 0, p.up, p.down))
         elif role == "bullish_marker":
-            inc, _ = self._up_down_colors()
-            trace.update(marker={"color": inc})
+            trace.update(marker={"color": p.up})
         elif role == "bearish_marker":
-            _, dec = self._up_down_colors()
-            trace.update(marker={"color": dec})
+            trace.update(marker={"color": p.down})
         elif role == "close_line":
-            trace.update(line={"color": self._default_line_color()})
+            trace.update(line={"color": p.line})
         elif role == "fg_line":
-            trace.update(line={"color": self._default_fg_color()})
+            trace.update(line={"color": p.fg})
         elif role == "fg_marker":
-            trace.update(marker={"color": self._default_fg_color()})
+            trace.update(marker={"color": p.fg})
         elif role == "fg_text":
-            trace.update(textfont={"color": self._default_fg_color()})
+            trace.update(textfont={"color": p.fg})
 
     def set_title(self, title):
         """Set the chart title."""
@@ -265,6 +301,8 @@ class Chart:
 
         plotter_cls = plotter or config.get("plotter", LinePlotter)
         merged_kwargs = {**config.get("default_kwargs", {}), **kwargs}
+        if "inputs" in config and "_inputs" not in merged_kwargs:
+            merged_kwargs["_inputs"] = config["inputs"]
 
         plotter_instance = plotter_cls(indicator_fn, *args, **merged_kwargs)
         plotter_instance.plot(self)
@@ -281,6 +319,8 @@ class Chart:
 
                 def wrapper(*args, **kwargs):
                     merged = {**default_kwargs, **kwargs}
+                    if "inputs" in config and "_inputs" not in merged:
+                        merged["_inputs"] = config["inputs"]
                     return self.add_indicator(
                         func, *args, plotter=plotter_cls, **merged
                     )
@@ -387,42 +427,26 @@ class Chart:
         return self
 
     # --- Render Engine ---
-    def render(self):
-        main_traces = list(self.main_traces)
-        if not self._has_main_price:
-            main_traces.insert(0, self._make_candlestick_trace())
-
+    def _compute_row_heights(self) -> list[float]:
         n_subplots = len(self.subplots)
         sub_heights = [sp["height"] for sp in self.subplots]
-
         total_sub_weight = sum(sub_heights)
         main_weight = max(0.4, 1.0 - total_sub_weight - (0.02 * n_subplots))
-
         total_weight = main_weight + total_sub_weight
-        row_heights = [main_weight / total_weight] + [
-            h / total_weight for h in sub_heights
-        ]
+        return [main_weight / total_weight] + [h / total_weight for h in sub_heights]
 
-        fig = make_subplots(
-            rows=1 + n_subplots,
-            cols=1,
-            shared_xaxes=True,
-            vertical_spacing=0.02,
-            row_heights=row_heights,
-        )
-
+    def _add_rendered_traces(self, fig, main_traces) -> None:
         fig.update_yaxes(title_text="Price", row=1, col=1)
-
         for t in main_traces:
             fig.add_trace(t, row=1, col=1)
-            role = self._themed_traces.get(id(t))
+            role = self._lookup_trace_role(t)
             if role is not None:
                 self._apply_trace_theme(fig.data[-1], role)
         for i, sp in enumerate(self.subplots):
             row_num = i + 2
             for t in sp["traces"]:
                 fig.add_trace(t, row=row_num, col=1)
-                role = self._themed_traces.get(id(t))
+                role = self._lookup_trace_role(t)
                 if role is not None:
                     self._apply_trace_theme(fig.data[-1], role)
             fig.update_yaxes(title_text=sp["name"], row=row_num, col=1)
@@ -441,7 +465,8 @@ class Chart:
                     col=1,
                 )
 
-        annotation_bg = "#1e1e1e" if self._is_dark_theme() else "white"
+    def _add_rendered_shapes(self, fig, n_subplots: int) -> None:
+        annotation_bg = self._palette().annotation_bg
         for s in self.shapes:
             if s.get("type") == "text":
                 fig.add_annotation(
@@ -493,6 +518,15 @@ class Chart:
                     col=1,
                 )
 
+    def _apply_layout(self, fig, n_subplots: int) -> None:
+        spike_opts = {
+            "showspikes": True,
+            "spikemode": "across",
+            "spikesnap": "cursor",
+            "spikethickness": 1,
+            "spikedash": "dash",
+            "spikecolor": "rgba(128, 128, 128, 0.5)",
+        }
         fig.update_layout(
             title=self.title,
             template=self.theme,
@@ -503,28 +537,31 @@ class Chart:
             hovermode="x unified",
             hoversubplots="axis",
         )
-        fig.update_xaxes(
-            showspikes=True,
-            spikemode="across",
-            spikesnap="cursor",
-            spikethickness=1,
-            spikedash="dash",
-            spikecolor="rgba(128, 128, 128, 0.5)",
-        )
-        fig.update_yaxes(
-            showspikes=True,
-            spikemode="across",
-            spikesnap="cursor",
-            spikethickness=1,
-            spikedash="dash",
-            spikecolor="rgba(128, 128, 128, 0.5)",
-        )
+        fig.update_xaxes(**spike_opts)
+        fig.update_yaxes(**spike_opts)
         if self._rangebreaks:
             fig.update_xaxes(rangebreaks=self._rangebreaks)
         if n_subplots == 0:
             fig.update_xaxes(
                 rangeslider={"visible": True, "thickness": 0.08}, row=1, col=1
             )
+
+    def render(self):
+        main_traces = list(self.main_traces)
+        if not self._has_main_price:
+            main_traces.insert(0, self._make_candlestick_trace())
+
+        n_subplots = len(self.subplots)
+        fig = make_subplots(
+            rows=1 + n_subplots,
+            cols=1,
+            shared_xaxes=True,
+            vertical_spacing=0.02,
+            row_heights=self._compute_row_heights(),
+        )
+        self._add_rendered_traces(fig, main_traces)
+        self._add_rendered_shapes(fig, n_subplots)
+        self._apply_layout(fig, n_subplots)
         return fig
 
     def show(self):

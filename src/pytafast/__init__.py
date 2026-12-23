@@ -1,14 +1,25 @@
-import asyncio as _asyncio
 import atexit
-import functools as _functools
-import sys as _sys
-import types as _types
 from typing import TYPE_CHECKING as _TYPE_CHECKING
 from typing import Any as _Any
 
-import numpy as np
-
 from . import pytafast_ext
+from ._core import (
+    _ensure_array,
+    _is_pandas_series,
+    _make_cdl_penetration,
+    _make_cdl_standard,
+    _make_dual,
+    _make_dual_no_params,
+    _make_hl,
+    _make_hlc,
+    _make_math_transform,
+    _make_single,
+    _make_single_no_params,
+    _prepare_input,
+    _to_matype_int,
+    _wrap_output,
+    build_aio_module,
+)
 from .pytafast_ext import MAType, TALibError
 
 if _TYPE_CHECKING:
@@ -210,143 +221,6 @@ __all__ = [
     "TALibError",
 ]
 
-# Zero-import pandas detection: avoids importing pandas unless caller already loaded it
-pd: _Any = None
-
-
-def _is_pandas_series(obj) -> bool:
-    if type(obj) is np.ndarray:
-        return False
-    global pd
-    if pd is None:
-        pd = _sys.modules.get("pandas")
-        if pd is None:
-            return False
-    return isinstance(obj, pd.Series)
-
-
-def _ensure_array(x):
-    """Fast-path: skip np.ascontiguousarray when already float64 C-contiguous."""
-    if type(x) is not np.ndarray and _is_pandas_series(x):
-        x = x.to_numpy()
-
-    if isinstance(x, np.ndarray) and x.dtype == np.float64 and x.flags["C_CONTIGUOUS"]:
-        return x
-    return np.ascontiguousarray(x, dtype=np.float64)
-
-
-# ===================================================================
-# Factory functions — eliminate ~700 lines of repetitive wrappers
-# ===================================================================
-
-
-def _make_single(name, default_timeperiod):
-    """Factory for single-input indicators: f(inReal, timeperiod=N)"""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inReal, timeperiod=default_timeperiod):
-        is_series = _is_pandas_series(inReal)
-        arr = _ensure_array(inReal)
-        out = ext_fn(arr, timeperiod)
-        if is_series:
-            return pd.Series(out, index=inReal.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"{name} indicator."
-    return wrapper
-
-
-def _make_single_no_params(name):
-    """Factory for single-input, no-param indicators: f(inReal)"""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inReal):
-        is_series = _is_pandas_series(inReal)
-        arr = _ensure_array(inReal)
-        out = ext_fn(arr)
-        if is_series:
-            return pd.Series(out, index=inReal.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"{name} indicator."
-    return wrapper
-
-
-def _make_hlc(name, default_timeperiod):
-    """Factory for HLC indicators: f(inHigh, inLow, inClose, timeperiod=N)"""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inHigh, inLow, inClose, timeperiod=default_timeperiod):
-        is_series = _is_pandas_series(inClose)
-        h = _ensure_array(inHigh)
-        low_val = _ensure_array(inLow)
-        c = _ensure_array(inClose)
-        out = ext_fn(h, low_val, c, timeperiod)
-        if is_series:
-            return pd.Series(out, index=inClose.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"{name} indicator."
-    return wrapper
-
-
-def _make_hl(name, default_timeperiod):
-    """Factory for HL indicators: f(inHigh, inLow, timeperiod=N)"""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inHigh, inLow, timeperiod=default_timeperiod):
-        is_series = _is_pandas_series(inHigh)
-        h = _ensure_array(inHigh)
-        low_val = _ensure_array(inLow)
-        out = ext_fn(h, low_val, timeperiod)
-        if is_series:
-            return pd.Series(out, index=inHigh.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"{name} indicator."
-    return wrapper
-
-
-def _make_dual(name, default_timeperiod):
-    """Factory for dual-input indicators: f(inReal0, inReal1, timeperiod=N)"""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inReal0, inReal1, timeperiod=default_timeperiod):
-        is_series = _is_pandas_series(inReal0)
-        a0 = _ensure_array(inReal0)
-        a1 = _ensure_array(inReal1)
-        out = ext_fn(a0, a1, timeperiod)
-        if is_series:
-            return pd.Series(out, index=inReal0.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"{name} indicator."
-    return wrapper
-
-
-def _make_dual_no_params(name):
-    """Factory for dual-input, no-param: f(inReal0, inReal1)"""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inReal0, inReal1):
-        is_series = _is_pandas_series(inReal0)
-        a0 = _ensure_array(inReal0)
-        a1 = _ensure_array(inReal1)
-        out = ext_fn(a0, a1)
-        if is_series:
-            return pd.Series(out, index=inReal0.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"{name} indicator."
-    return wrapper
-
-
 # ===================================================================
 # Overlap Studies
 # ===================================================================
@@ -361,73 +235,49 @@ WMA = _make_single("WMA", 30)
 MIDPOINT = _make_single("MIDPOINT", 14)
 
 
-def _to_matype_int(matype) -> int:
-    return int(matype.value) if isinstance(matype, MAType) else int(matype)
-
-
 def MA(inReal, timeperiod=30, matype=0):
     """Moving Average (generic)."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     out = pytafast_ext.MA(arr, timeperiod, _to_matype_int(matype))
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="MA")
-    return out
+    return _wrap_output(out, idx, "MA")
 
 
 def T3(inReal, timeperiod=5, vfactor=0.7):
     """Triple Exponential Moving Average (T3)."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    out = pytafast_ext.T3(arr, timeperiod, vfactor)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="T3")
-    return out
+    arr, idx = _prepare_input(inReal)
+    return _wrap_output(pytafast_ext.T3(arr, timeperiod, vfactor), idx, "T3")
 
 
 def MAMA(inReal, fastlimit=0.5, slowlimit=0.05):
     """MESA Adaptive Moving Average. Returns: (mama, fama)"""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     mama_out, fama_out = pytafast_ext.MAMA(arr, fastlimit, slowlimit)
-    if is_series:
-        return (
-            pd.Series(mama_out, index=inReal.index, name="MAMA"),
-            pd.Series(fama_out, index=inReal.index, name="FAMA"),
-        )
+    if idx is not None:
+        return _wrap_output(mama_out, idx, "MAMA"), _wrap_output(fama_out, idx, "FAMA")
     return mama_out, fama_out
 
 
 def BBANDS(inReal, timeperiod=20, nbdevup=2.0, nbdevdn=2.0, matype=MAType.SMA):
     """Bollinger Bands. Returns: (upperband, middleband, lowerband)"""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    if isinstance(matype, MAType):
-        ma_int = int(matype.value)
-    else:
-        ma_int = int(matype)
+    arr, idx = _prepare_input(inReal)
     upper, middle, lower = pytafast_ext.BBANDS(
-        arr, timeperiod, nbdevup, nbdevdn, ma_int
+        arr, timeperiod, nbdevup, nbdevdn, _to_matype_int(matype)
     )
-
-    if is_series:
+    if idx is not None:
         return (
-            pd.Series(upper, index=inReal.index, name="UpperBand"),
-            pd.Series(middle, index=inReal.index, name="MiddleBand"),
-            pd.Series(lower, index=inReal.index, name="LowerBand"),
+            _wrap_output(upper, idx, "UpperBand"),
+            _wrap_output(middle, idx, "MiddleBand"),
+            _wrap_output(lower, idx, "LowerBand"),
         )
     return upper, middle, lower
 
 
 def SAR(inHigh, inLow, acceleration=0.02, maximum=0.2):
     """Parabolic SAR."""
-    is_series = _is_pandas_series(inHigh)
-    h = _ensure_array(inHigh)
+    h, idx = _prepare_input(inHigh)
     low_val = _ensure_array(inLow)
     out = pytafast_ext.SAR(h, low_val, acceleration, maximum)
-    if is_series:
-        return pd.Series(out, index=inHigh.index, name="SAR")
-    return out
+    return _wrap_output(out, idx, "SAR")
 
 
 MIDPRICE = _make_hl("MIDPRICE", 14)
@@ -449,36 +299,27 @@ TRIX = _make_single("TRIX", 30)
 
 def APO(inReal, fastperiod=12, slowperiod=26, matype=1):
     """Absolute Price Oscillator."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    ma_int = int(matype.value) if isinstance(matype, MAType) else int(matype)
-    out = pytafast_ext.APO(arr, fastperiod, slowperiod, ma_int)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="APO")
-    return out
+    arr, idx = _prepare_input(inReal)
+    out = pytafast_ext.APO(arr, fastperiod, slowperiod, _to_matype_int(matype))
+    return _wrap_output(out, idx, "APO")
 
 
 def PPO(inReal, fastperiod=12, slowperiod=26, matype=1):
     """Percentage Price Oscillator."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    ma_int = int(matype.value) if isinstance(matype, MAType) else int(matype)
-    out = pytafast_ext.PPO(arr, fastperiod, slowperiod, ma_int)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="PPO")
-    return out
+    arr, idx = _prepare_input(inReal)
+    out = pytafast_ext.PPO(arr, fastperiod, slowperiod, _to_matype_int(matype))
+    return _wrap_output(out, idx, "PPO")
 
 
 def MACD(inReal, fastperiod=12, slowperiod=26, signalperiod=9):
     """Moving Average Convergence/Divergence. Returns: (macd, signal, hist)"""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     macd, signal, hist = pytafast_ext.MACD(arr, fastperiod, slowperiod, signalperiod)
-    if is_series:
+    if idx is not None:
         return (
-            pd.Series(macd, index=inReal.index, name="MACD"),
-            pd.Series(signal, index=inReal.index, name="MACD_Signal"),
-            pd.Series(hist, index=inReal.index, name="MACD_Hist"),
+            _wrap_output(macd, idx, "MACD"),
+            _wrap_output(signal, idx, "MACD_Signal"),
+            _wrap_output(hist, idx, "MACD_Hist"),
         )
     return macd, signal, hist
 
@@ -493,8 +334,7 @@ def MACDEXT(
     signalmatype=0,
 ):
     """MACD with controllable MA type."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     macd, signal, hist = pytafast_ext.MACDEXT(
         arr,
         fastperiod,
@@ -504,27 +344,24 @@ def MACDEXT(
         signalperiod,
         _to_matype_int(signalmatype),
     )
-    if is_series:
-        idx = inReal.index
+    if idx is not None:
         return (
-            pd.Series(macd, index=idx, name="MACD"),
-            pd.Series(signal, index=idx, name="MACDSignal"),
-            pd.Series(hist, index=idx, name="MACDHist"),
+            _wrap_output(macd, idx, "MACD"),
+            _wrap_output(signal, idx, "MACDSignal"),
+            _wrap_output(hist, idx, "MACDHist"),
         )
     return macd, signal, hist
 
 
 def MACDFIX(inReal, signalperiod=9):
     """MACD Fix 12/26."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     macd, signal, hist = pytafast_ext.MACDFIX(arr, signalperiod)
-    if is_series:
-        idx = inReal.index
+    if idx is not None:
         return (
-            pd.Series(macd, index=idx, name="MACD"),
-            pd.Series(signal, index=idx, name="MACDSignal"),
-            pd.Series(hist, index=idx, name="MACDHist"),
+            _wrap_output(macd, idx, "MACD"),
+            _wrap_output(signal, idx, "MACDSignal"),
+            _wrap_output(hist, idx, "MACDHist"),
         )
     return macd, signal, hist
 
@@ -540,62 +377,45 @@ def STOCH(
     slowd_matype=MAType.SMA,
 ):
     """Stochastic. Returns: (slowk, slowd)"""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    if isinstance(slowk_matype, MAType):
-        sk_t = int(slowk_matype.value)
-    else:
-        sk_t = int(slowk_matype)
-
-    if isinstance(slowd_matype, MAType):
-        sd_t = int(slowd_matype.value)
-    else:
-        sd_t = int(slowd_matype)
-
+    c, idx = _prepare_input(inClose)
     slowk, slowd = pytafast_ext.STOCH(
-        h, low_val, c, fastk_period, slowk_period, sk_t, slowd_period, sd_t
+        h,
+        low_val,
+        c,
+        fastk_period,
+        slowk_period,
+        _to_matype_int(slowk_matype),
+        slowd_period,
+        _to_matype_int(slowd_matype),
     )
-    if is_series:
-        return (
-            pd.Series(slowk, index=inClose.index, name="SlowK"),
-            pd.Series(slowd, index=inClose.index, name="SlowD"),
-        )
+    if idx is not None:
+        return _wrap_output(slowk, idx, "SlowK"), _wrap_output(slowd, idx, "SlowD")
     return slowk, slowd
 
 
 def STOCHF(inHigh, inLow, inClose, fastk_period=5, fastd_period=3, fastd_matype=0):
     """Stochastic Fast."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
+    c, idx = _prepare_input(inClose)
     fastk, fastd = pytafast_ext.STOCHF(
         h, low_val, c, fastk_period, fastd_period, _to_matype_int(fastd_matype)
     )
-    if is_series:
-        idx = inClose.index
-        return (
-            pd.Series(fastk, index=idx, name="FastK"),
-            pd.Series(fastd, index=idx, name="FastD"),
-        )
+    if idx is not None:
+        return _wrap_output(fastk, idx, "FastK"), _wrap_output(fastd, idx, "FastD")
     return fastk, fastd
 
 
 def STOCHRSI(inReal, timeperiod=14, fastk_period=5, fastd_period=3, fastd_matype=0):
     """Stochastic RSI."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     fastk, fastd = pytafast_ext.STOCHRSI(
         arr, timeperiod, fastk_period, fastd_period, _to_matype_int(fastd_matype)
     )
-    if is_series:
-        idx = inReal.index
-        return (
-            pd.Series(fastk, index=idx, name="FastK"),
-            pd.Series(fastd, index=idx, name="FastD"),
-        )
+    if idx is not None:
+        return _wrap_output(fastk, idx, "FastK"), _wrap_output(fastd, idx, "FastD")
     return fastk, fastd
 
 
@@ -615,54 +435,42 @@ AROONOSC = _make_hl("AROONOSC", 14)
 
 def AROON(inHigh, inLow, timeperiod=14):
     """Aroon. Returns: (aroondown, aroonup)"""
-    is_series = _is_pandas_series(inHigh)
-    h = _ensure_array(inHigh)
+    h, idx = _prepare_input(inHigh)
     low_val = _ensure_array(inLow)
     down, up = pytafast_ext.AROON(h, low_val, timeperiod)
-    if is_series:
+    if idx is not None:
         return (
-            pd.Series(down, index=inHigh.index, name="AROON_DOWN"),
-            pd.Series(up, index=inHigh.index, name="AROON_UP"),
+            _wrap_output(down, idx, "AROON_DOWN"),
+            _wrap_output(up, idx, "AROON_UP"),
         )
     return down, up
 
 
 def MFI(inHigh, inLow, inClose, inVolume, timeperiod=14):
     """Money Flow Index."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
+    c, idx = _prepare_input(inClose)
     v = _ensure_array(inVolume)
-    out = pytafast_ext.MFI(h, low_val, c, v, timeperiod)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="MFI")
-    return out
+    return _wrap_output(pytafast_ext.MFI(h, low_val, c, v, timeperiod), idx, "MFI")
 
 
 def ULTOSC(inHigh, inLow, inClose, timeperiod1=7, timeperiod2=14, timeperiod3=28):
     """Ultimate Oscillator."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
+    c, idx = _prepare_input(inClose)
     out = pytafast_ext.ULTOSC(h, low_val, c, timeperiod1, timeperiod2, timeperiod3)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="ULTOSC")
-    return out
+    return _wrap_output(out, idx, "ULTOSC")
 
 
 def BOP(inOpen, inHigh, inLow, inClose):
     """Balance Of Power."""
-    is_series = _is_pandas_series(inClose)
     o = _ensure_array(inOpen)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    out = pytafast_ext.BOP(o, h, low_val, c)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="BOP")
-    return out
+    c, idx = _prepare_input(inClose)
+    return _wrap_output(pytafast_ext.BOP(o, h, low_val, c), idx, "BOP")
 
 
 # ===================================================================
@@ -675,24 +483,16 @@ NATR = _make_hlc("NATR", 14)
 
 def TRANGE(inHigh, inLow, inClose):
     """True Range."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    out = pytafast_ext.TRANGE(h, low_val, c)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="TRANGE")
-    return out
+    c, idx = _prepare_input(inClose)
+    return _wrap_output(pytafast_ext.TRANGE(h, low_val, c), idx, "TRANGE")
 
 
 def STDDEV(inReal, timeperiod=5, nbdev=1.0):
     """Standard Deviation."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    out = pytafast_ext.STDDEV(arr, timeperiod, nbdev)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="STDDEV")
-    return out
+    arr, idx = _prepare_input(inReal)
+    return _wrap_output(pytafast_ext.STDDEV(arr, timeperiod, nbdev), idx, "STDDEV")
 
 
 # ===================================================================
@@ -704,28 +504,21 @@ OBV = _make_dual_no_params("OBV")
 
 def AD(inHigh, inLow, inClose, inVolume):
     """Chaikin A/D Line."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
+    c, idx = _prepare_input(inClose)
     v = _ensure_array(inVolume)
-    out = pytafast_ext.AD(h, low_val, c, v)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="AD")
-    return out
+    return _wrap_output(pytafast_ext.AD(h, low_val, c, v), idx, "AD")
 
 
 def ADOSC(inHigh, inLow, inClose, inVolume, fastperiod=3, slowperiod=10):
     """Chaikin A/D Oscillator."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
+    c, idx = _prepare_input(inClose)
     v = _ensure_array(inVolume)
     out = pytafast_ext.ADOSC(h, low_val, c, v, fastperiod, slowperiod)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="ADOSC")
-    return out
+    return _wrap_output(out, idx, "ADOSC")
 
 
 # ===================================================================
@@ -735,15 +528,11 @@ def ADOSC(inHigh, inLow, inClose, inVolume, fastperiod=3, slowperiod=10):
 
 def AVGPRICE(inOpen, inHigh, inLow, inClose):
     """Average Price."""
-    is_series = _is_pandas_series(inClose)
     o = _ensure_array(inOpen)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    out = pytafast_ext.AVGPRICE(o, h, low_val, c)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="AVGPRICE")
-    return out
+    c, idx = _prepare_input(inClose)
+    return _wrap_output(pytafast_ext.AVGPRICE(o, h, low_val, c), idx, "AVGPRICE")
 
 
 MEDPRICE = _make_dual_no_params("MEDPRICE")
@@ -751,26 +540,18 @@ MEDPRICE = _make_dual_no_params("MEDPRICE")
 
 def TYPPRICE(inHigh, inLow, inClose):
     """Typical Price."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    out = pytafast_ext.TYPPRICE(h, low_val, c)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="TYPPRICE")
-    return out
+    c, idx = _prepare_input(inClose)
+    return _wrap_output(pytafast_ext.TYPPRICE(h, low_val, c), idx, "TYPPRICE")
 
 
 def WCLPRICE(inHigh, inLow, inClose):
     """Weighted Close Price."""
-    is_series = _is_pandas_series(inClose)
     h = _ensure_array(inHigh)
     low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    out = pytafast_ext.WCLPRICE(h, low_val, c)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="WCLPRICE")
-    return out
+    c, idx = _prepare_input(inClose)
+    return _wrap_output(pytafast_ext.WCLPRICE(h, low_val, c), idx, "WCLPRICE")
 
 
 # ===================================================================
@@ -792,36 +573,27 @@ SUM = _make_single("SUM", 30)
 
 def VAR(inReal, timeperiod=5, nbdev=1.0):
     """Variance."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    out = pytafast_ext.VAR(arr, timeperiod, nbdev)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="VAR")
-    return out
+    arr, idx = _prepare_input(inReal)
+    return _wrap_output(pytafast_ext.VAR(arr, timeperiod, nbdev), idx, "VAR")
 
 
 def MINMAX(inReal, timeperiod=30):
     """Lowest and highest values over a specified period."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     out_min, out_max = pytafast_ext.MINMAX(arr, timeperiod)
-    if is_series:
-        return (
-            pd.Series(out_min, index=inReal.index, name="min"),
-            pd.Series(out_max, index=inReal.index, name="max"),
-        )
+    if idx is not None:
+        return _wrap_output(out_min, idx, "min"), _wrap_output(out_max, idx, "max")
     return out_min, out_max
 
 
 def MINMAXINDEX(inReal, timeperiod=30):
     """Indexes of lowest and highest values over a specified period."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     out_minidx, out_maxidx = pytafast_ext.MINMAXINDEX(arr, timeperiod)
-    if is_series:
+    if idx is not None:
         return (
-            pd.Series(out_minidx, index=inReal.index, name="minidx"),
-            pd.Series(out_maxidx, index=inReal.index, name="maxidx"),
+            _wrap_output(out_minidx, idx, "minidx"),
+            _wrap_output(out_maxidx, idx, "maxidx"),
         )
     return out_minidx, out_maxidx
 
@@ -837,26 +609,8 @@ DIV = _make_dual_no_params("DIV")
 
 
 # ===================================================================
-# Math Transforms (factory, same as before)
+# Math Transforms
 # ===================================================================
-
-
-def _make_math_transform(name):
-    """Factory for single-input math transform wrappers."""
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inReal):
-        is_series = _is_pandas_series(inReal)
-        arr = _ensure_array(inReal)
-        out = ext_fn(arr)
-        if is_series:
-            return pd.Series(out, index=inReal.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"Vector {name}."
-    return wrapper
-
 
 ACOS = _make_math_transform("ACOS")
 ASIN = _make_math_transform("ASIN")
@@ -887,26 +641,24 @@ HT_TRENDMODE = _make_single_no_params("HT_TRENDMODE")
 
 def HT_PHASOR(inReal):
     """Hilbert Transform - Phasor Components."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     inphase, quadrature = pytafast_ext.HT_PHASOR(arr)
-    if is_series:
+    if idx is not None:
         return (
-            pd.Series(inphase, index=inReal.index, name="inphase"),
-            pd.Series(quadrature, index=inReal.index, name="quadrature"),
+            _wrap_output(inphase, idx, "inphase"),
+            _wrap_output(quadrature, idx, "quadrature"),
         )
     return inphase, quadrature
 
 
 def HT_SINE(inReal):
     """Hilbert Transform - SineWave."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
+    arr, idx = _prepare_input(inReal)
     sine, leadsine = pytafast_ext.HT_SINE(arr)
-    if is_series:
+    if idx is not None:
         return (
-            pd.Series(sine, index=inReal.index, name="sine"),
-            pd.Series(leadsine, index=inReal.index, name="leadsine"),
+            _wrap_output(sine, idx, "sine"),
+            _wrap_output(leadsine, idx, "leadsine"),
         )
     return sine, leadsine
 
@@ -983,44 +735,6 @@ _CDL_PENETRATION = {
 }
 
 
-def _make_cdl_standard(name):
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inOpen, inHigh, inLow, inClose):
-        is_series = _is_pandas_series(inClose)
-        o = _ensure_array(inOpen)
-        h = _ensure_array(inHigh)
-        low_val = _ensure_array(inLow)
-        c = _ensure_array(inClose)
-        out = ext_fn(o, h, low_val, c)
-        if is_series:
-            return pd.Series(out, index=inClose.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"Candlestick Pattern: {name}"
-    return wrapper
-
-
-def _make_cdl_penetration(name, default_pen):
-    ext_fn = getattr(pytafast_ext, name)
-
-    def wrapper(inOpen, inHigh, inLow, inClose, penetration=default_pen):
-        is_series = _is_pandas_series(inClose)
-        o = _ensure_array(inOpen)
-        h = _ensure_array(inHigh)
-        low_val = _ensure_array(inLow)
-        c = _ensure_array(inClose)
-        out = ext_fn(o, h, low_val, c, penetration)
-        if is_series:
-            return pd.Series(out, index=inClose.index, name=name)
-        return out
-
-    wrapper.__name__ = name
-    wrapper.__doc__ = f"Candlestick Pattern: {name}"
-    return wrapper
-
-
 for _name in _CDL_STANDARD:
     globals()[_name] = _make_cdl_standard(_name)
 
@@ -1030,376 +744,57 @@ for _name, _pen in _CDL_PENETRATION.items():
 
 def ZIGZAG(inHigh, inLow, change=10.0, percent=True):
     """ZigZag indicator."""
-    is_series = _is_pandas_series(inHigh)
-    h = _ensure_array(inHigh)
+    h, idx = _prepare_input(inHigh)
     low_val = _ensure_array(inLow)
-    out = pytafast_ext.ZIGZAG(h, low_val, change, percent)
-    if is_series:
-        return pd.Series(out, index=inHigh.index, name="ZIGZAG")
-    return out
+    return _wrap_output(pytafast_ext.ZIGZAG(h, low_val, change, percent), idx, "ZIGZAG")
 
 
 def ALMA(inReal, timeperiod=9, offset=0.85, sigma=6.0):
     """Arnaud Legoux Moving Average."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    out = pytafast_ext.ALMA(arr, timeperiod, offset, sigma)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="ALMA")
-    return out
+    arr, idx = _prepare_input(inReal)
+    return _wrap_output(pytafast_ext.ALMA(arr, timeperiod, offset, sigma), idx, "ALMA")
 
 
 def EVWMA(inReal, inVolume, timeperiod=30):
     """Elastic Volume Weighted Moving Average."""
-    is_series = _is_pandas_series(inReal)
-    r = _ensure_array(inReal)
+    r, idx = _prepare_input(inReal)
     v = _ensure_array(inVolume)
-    out = pytafast_ext.EVWMA(r, v, timeperiod)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="EVWMA")
-    return out
+    return _wrap_output(pytafast_ext.EVWMA(r, v, timeperiod), idx, "EVWMA")
+
+
+def ZLEMA(inReal, timeperiod=30):
+    """Zero Lag Exponential Moving Average."""
+    arr, idx = _prepare_input(inReal)
+    return _wrap_output(pytafast_ext.ZLEMA(arr, timeperiod), idx, "ZLEMA")
 
 
 # ===================================================================
 # R-consistent Indicators (Migrated from TTR/quantmod)
 # ===================================================================
 
-
-def DonchianChannel(inHigh, inLow, timeperiod=10):
-    """Donchian Channel. Returns: (upper, middle, lower)"""
-    upper = MAX(inHigh, timeperiod)
-    lower = MIN(inLow, timeperiod)
-    middle = (upper + lower) / 2.0
-    return upper, middle, lower
-
-
-def GMMA(inReal):
-    """Guppy Multiple Moving Average. Returns a tuple of 12 EMA series."""
-    periods = [3, 5, 8, 10, 12, 15, 30, 35, 40, 45, 50, 60]
-    return tuple(EMA(inReal, timeperiod=p) for p in periods)
-
-
-def KST(
-    inReal,
-    nROC1=10,
-    nROC2=15,
-    nROC3=20,
-    nROC4=30,
-    nAvg1=10,
-    nAvg2=10,
-    nAvg3=10,
-    nAvg4=15,
-    nSig=9,
-):
-    """Know Sure Thing (KST). Returns: (kst, signal)"""
-
-    def _smooth_roc(n_roc, n_avg):
-        r = ROC(inReal, n_roc)
-        is_s = _is_pandas_series(r)
-        if is_s:
-            valid_r = r.dropna()
-            if len(valid_r) < n_avg:
-                return r * np.nan
-            res = SMA(valid_r, n_avg).reindex(r.index)
-        else:
-            first_idx = n_roc
-            if first_idx >= len(r):
-                return np.full_like(r, np.nan)
-            valid_r = r[first_idx:]
-            s = SMA(valid_r, n_avg)
-            res = np.full_like(r, np.nan)
-            res[first_idx:] = s
-        return res
-
-    sr1 = _smooth_roc(nROC1, nAvg1)
-    sr2 = _smooth_roc(nROC2, nAvg2)
-    sr3 = _smooth_roc(nROC3, nAvg3)
-    sr4 = _smooth_roc(nROC4, nAvg4)
-    kst = sr1 * 1 + sr2 * 2 + sr3 * 3 + sr4 * 4
-
-    if _is_pandas_series(kst):
-        signal = SMA(kst.dropna(), nSig).reindex(kst.index)
-    else:
-        first_valid = (
-            max(nROC1 + nAvg1, nROC2 + nAvg2, nROC3 + nAvg3, nROC4 + nAvg4) - 1
-        )
-        if first_valid >= len(kst):
-            signal = np.full_like(kst, np.nan)
-        else:
-            s = SMA(kst[first_valid:], nSig)
-            signal = np.full_like(kst, np.nan)
-            signal[first_valid:] = s
-    return kst, signal
-
-
-def ZLEMA(inReal, timeperiod=30):
-    """Zero Lag Exponential Moving Average."""
-    is_series = _is_pandas_series(inReal)
-    arr = _ensure_array(inReal)
-    out = pytafast_ext.ZLEMA(arr, timeperiod)
-    if is_series:
-        return pd.Series(out, index=inReal.index, name="ZLEMA")
-    return out
-
-
-def HMA(inReal, timeperiod=20):
-    """Hull Moving Average."""
-    half_n = timeperiod // 2
-    sqrt_n = int(np.sqrt(timeperiod))
-    w1 = WMA(inReal, half_n)
-    w2 = WMA(inReal, timeperiod)
-    diff = 2 * w1 - w2
-    # Handle NaNs from WMAs
-    if _is_pandas_series(diff):
-        return WMA(diff.dropna(), sqrt_n).reindex(inReal.index)
-    else:
-        # first_valid for WMA(n) is n-1; WMA(half_n) lookback is half_n-1.
-        # diff has NaN for indices [0, timeperiod-2]; valid starts at timeperiod-1.
-        # WMA(sqrt_n) on valid region then adds sqrt_n-1 more NaN at its start.
-        first_valid = (timeperiod - 1) + (sqrt_n - 1)
-        res = np.full_like(inReal, np.nan, dtype=np.float64)
-        if len(diff) <= first_valid:
-            return res
-        valid_diff = diff[timeperiod - 1 :]
-        w = WMA(valid_diff, sqrt_n)
-        res[first_valid:] = w[sqrt_n - 1 :]
-        return res
-
-
-def keltnerChannels(inHigh, inLow, inClose, timeperiod=20, atr_mult=2.0):
-    """Keltner Channels. Returns: (upper, middle, lower)"""
-    h = _ensure_array(inHigh)
-    low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    is_series = _is_pandas_series(inClose)
-    tp = (h + low_val + c) / 3.0
-    middle = EMA(tp, timeperiod)
-    atr = ATR(h, low_val, c, timeperiod)
-    upper = middle + atr_mult * atr
-    lower = middle - atr_mult * atr
-    if is_series:
-        idx = inClose.index
-        return (
-            pd.Series(upper, index=idx, name="upper"),
-            pd.Series(middle, index=idx, name="middle"),
-            pd.Series(lower, index=idx, name="lower"),
-        )
-    return upper, middle, lower
-
-
-def CMF(inHigh, inLow, inClose, inVolume, timeperiod=20):
-    """Chaikin Money Flow."""
-    is_series = _is_pandas_series(inClose)
-    h = _ensure_array(inHigh)
-    low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    v = _ensure_array(inVolume)
-    clv = CLV(h, low_val, c)
-    vol_clv = clv * v
-    with np.errstate(divide="ignore", invalid="ignore"):
-        out = SUM(vol_clv, timeperiod) / SUM(v, timeperiod)
-    if is_series:
-        return pd.Series(out, index=inClose.index, name="CMF")
-    return out
-
-
-def CLV(inHigh, inLow, inClose):
-    """Close Location Value."""
-    is_series = _is_pandas_series(inClose)
-    h = _ensure_array(inHigh)
-    low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    den = h - low_val
-    with np.errstate(divide="ignore", invalid="ignore"):
-        clv = np.where(den != 0.0, ((c - low_val) - (h - c)) / den, 0.0)
-    clv = np.where(np.isfinite(clv), clv, 0.0)
-    if is_series:
-        return pd.Series(clv, index=inClose.index, name="CLV")
-    return clv
-
-
-def CHV(inHigh, inLow, timeperiod=10):
-    """Chaikin Volatility (percentage ROC of EMA(High - Low))."""
-    is_series = _is_pandas_series(inHigh)
-    h = _ensure_array(inHigh)
-    low_val = _ensure_array(inLow)
-    ema_hl = EMA(h - low_val, timeperiod)
-    out = np.full_like(ema_hl, np.nan)
-    valid_start = timeperiod - 1
-    if len(ema_hl) > valid_start:
-        out[valid_start:] = ROC(ema_hl[valid_start:], timeperiod)
-    if is_series:
-        return pd.Series(out, index=inHigh.index, name="CHV")
-    return out
-
-
-def DPO(inReal, timeperiod=10):
-    """Detrended Price Oscillator."""
-    arr = _ensure_array(inReal)
-    shift = timeperiod // 2 + 1
-    is_series = _is_pandas_series(inReal)
-    ma = SMA(arr, timeperiod)
-    if is_series:
-        ma_s = pd.Series(ma, index=inReal.index)
-        shifted_ma = ma_s.shift(-shift)
-        return pd.Series(arr - shifted_ma.to_numpy(), index=inReal.index, name="DPO")
-    else:
-        res = np.full_like(arr, np.nan)
-        if len(ma) <= shift:
-            return res
-        res[:-shift] = arr[:-shift] - ma[shift:]
-        return res
-
-
-def EMV(inHigh, inLow, inVolume, timeperiod=9, vol_divisor=10000.0):
-    """Arms' Ease of Movement Value. Returns: (emv, smoothed_emv)"""
-    h = _ensure_array(inHigh)
-    low_val = _ensure_array(inLow)
-    v = _ensure_array(inVolume)
-    mid = (h + low_val) / 2.0
-    # mid_move = mid - mid_prev
-    is_s = _is_pandas_series(inHigh)
-    if is_s:
-        mid_s = pd.Series(mid, index=inHigh.index)
-        mid_move = mid_s.diff().to_numpy()
-    else:
-        mid_move = np.diff(mid, prepend=np.nan)
-
-    hl_diff = h - low_val
-    with np.errstate(divide="ignore", invalid="ignore"):
-        box_ratio = np.where(hl_diff == 0, np.nan, (v / vol_divisor) / hl_diff)
-        emv = np.where(
-            (box_ratio == 0) | np.isnan(box_ratio), np.nan, mid_move / box_ratio
-        )
-
-    ma_emv = np.full_like(emv, np.nan)
-    valid_mask = ~np.isnan(emv)
-    if valid_mask.sum() >= timeperiod:
-        ma_emv[valid_mask] = SMA(emv[valid_mask], timeperiod)
-
-    if is_s:
-        return (
-            pd.Series(emv, index=inHigh.index, name="emv"),
-            pd.Series(ma_emv, index=inHigh.index, name="maEMV"),
-        )
-    return emv, ma_emv
-
-
-def VHF(inReal, timeperiod=28):
-    """Vertical Horizontal Filter."""
-    arr = _ensure_array(inReal)
-    is_series = _is_pandas_series(inReal)
-    hmax = MAX(arr, timeperiod)
-    lmin = MIN(arr, timeperiod)
-    # Diff = abs(price - price_prev)
-    diff = np.abs(np.diff(arr, prepend=np.nan))
-
-    if is_series:
-        diff_s = pd.Series(diff, index=inReal.index)
-        vol = SUM(diff_s.dropna(), timeperiod).reindex(inReal.index)
-        return pd.Series((hmax - lmin) / vol, index=inReal.index, name="VHF")
-    else:
-        vol = np.full_like(diff, np.nan)
-        if len(diff) > 1:
-            s = SUM(diff[1:], timeperiod)
-            vol[1:] = s
-        return (hmax - lmin) / vol
-
-
-def SNR(inHigh, inLow, inClose, timeperiod=14):
-    """Signal to Noise Ratio."""
-    h = _ensure_array(inHigh)
-    low_val = _ensure_array(inLow)
-    c = _ensure_array(inClose)
-    is_series = _is_pandas_series(inClose)
-    # Change = abs(C - C_prev_n)
-    if is_series:
-        change = pd.Series(c, index=inClose.index).diff(timeperiod).abs().to_numpy()
-    else:
-        change = np.abs(c - np.roll(c, timeperiod))
-        change[:timeperiod] = np.nan
-    atr_out = ATR(h, low_val, c, timeperiod)
-    result = change / atr_out
-    if is_series:
-        return pd.Series(result, index=inClose.index, name="SNR")
-    return result
-
-
-def SMI(inHigh, inLow, inClose, n=13, nFast=2, nSlow=25, nSig=9):
-    """Stochastic Momentum Index. Returns: (smi, signal)"""
-    hmax = MAX(inHigh, n)
-    lmin = MIN(inLow, n)
-
-    hl_diff = hmax - lmin
-    c_diff = inClose - (hmax + lmin) / 2.0
-
-    def _double_smooth(x):
-        is_s = _is_pandas_series(x)
-        if is_s:
-            s1 = EMA(x.dropna(), nSlow)
-            s2 = EMA(s1.dropna(), nFast).reindex(x.index)
-            return s2
-        else:
-            res = np.full_like(x, np.nan)
-            valid = x[~np.isnan(x)]
-            if len(valid) < nSlow:
-                return res
-            s1 = EMA(valid, nSlow)
-            valid2 = s1[~np.isnan(s1)]
-            if len(valid2) < nFast:
-                return res
-            s2 = EMA(valid2, nFast)
-            res[len(x) - len(s2) :] = s2
-            return res
-
-    num = _double_smooth(c_diff)
-    den = _double_smooth(hl_diff)
-
-    # Avoid div by zero
-    smi = 100.0 * np.where(den != 0, num / (den / 2.0), 0.0)
-    if _is_pandas_series(inClose):
-        smi = pd.Series(smi, index=inClose.index, name="SMI")
-        signal = EMA(smi.dropna(), nSig).reindex(smi.index)
-    else:
-        signal = np.full_like(smi, np.nan)
-        valid = smi[~np.isnan(smi)]
-        if len(valid) >= nSig:
-            s = EMA(valid, nSig)
-            signal[len(smi) - len(s) :] = s
-    return smi, signal
+from ._custom import (  # noqa: E402
+    CHV,
+    CLV,
+    CMF,
+    DPO,
+    EMV,
+    GMMA,
+    HMA,
+    KST,
+    SMI,
+    SNR,
+    VHF,
+    DonchianChannel,
+    keltnerChannels,
+)
 
 
 # ===================================================================
 # Async wrappers — built as a virtual submodule `pytafast.aio`
 # ===================================================================
 
-
-def _make_async(sync_fn):
-    @_functools.wraps(sync_fn)
-    async def wrapper(*args, **kwargs):
-        return await _asyncio.to_thread(sync_fn, *args, **kwargs)
-
-    wrapper.__module__ = "pytafast.aio"
-    return wrapper
-
-
-# Build the aio namespace as a proper module object
-aio = _types.ModuleType("pytafast.aio")
-aio.__doc__ = """Async wrappers for all pytafast functions via asyncio.to_thread.
-
-Usage:
-    import pytafast
-    result = await pytafast.aio.SMA(close, timeperiod=20)
-"""
-
-# Auto-generate async versions of all public indicator functions from __all__
 _NON_ASYNC_EXPORTS = frozenset({"MAType", "TALibError", "aio", "Chart"})
-for _fn_name in __all__:
-    if _fn_name not in _NON_ASYNC_EXPORTS:
-        setattr(aio, _fn_name, _make_async(globals()[_fn_name]))
-
-# Register as a proper submodule so `import pytafast.aio` also works
-_sys.modules["pytafast.aio"] = aio
+aio = build_aio_module(globals(), __all__, _NON_ASYNC_EXPORTS)
 
 
 def __getattr__(name: str) -> _Any:

@@ -1,7 +1,7 @@
 UV ?= uv
 
 .DEFAULT_GOAL := help
-.PHONY: help install build stub wheel sdist dist test bench check fmt docs clean clean-all
+.PHONY: help install build stub wheel sdist dist test bench check fmt docs graph clean clean-all
 
 help:
 	@printf "Usage: make <target>\n\n"
@@ -17,7 +17,8 @@ help:
 	@printf "  bench      Run benchmark suite\n"
 	@printf "  check      Run ty type checks and ruff format check\n"
 	@printf "  fmt        Format Python files with ruff\n"
-	@printf "  docs       Build Sphinx HTML documentation\n\n"
+	@printf "  docs       Build Sphinx HTML documentation\n"
+	@printf "  graph      Rebuild .codegraph knowledge graph\n\n"
 	@printf "Cleanup:\n"
 	@printf "  clean      Remove build artifacts, caches, and generated files\n"
 	@printf "  clean-all  Run clean and also remove .venv/\n"
@@ -55,6 +56,9 @@ fmt:
 
 docs:
 	$(UV) run make -C docs html
+
+graph:
+	codegraph build . -e third_party -e docs -e data -e scripts --report-language zh
 
 clean:
 	rm -rf build dist wheels wheelhouse docs/_build compile_commands.json \
